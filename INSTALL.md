@@ -64,3 +64,18 @@ Record anything learned in the machine profile, and add a line to `CHANGELOG.md`
 
 1. Run `<python> -B install/install.py --uninstall --dry-run` and show the human the list.
 2. Then run it without `--dry-run`. It removes only what it added, keeps the human's own text and settings, and backs everything up to `~/.collab-install-backups/<timestamp>/` first.
+
+## D. Monthly check of this computer ("check this computer", or when the check is due)
+
+The installed rules (section 4) say when to offer this: once a month, at most once per conversation, never during an unattended turn. Also offer it whenever part of the profile turns out to be wrong.
+
+1. Run the **read-only** check: `<python> -B install/check_machine.py --profile <profile>`. It looks at the approved Python and its libraries, the command-line tools, which AI apps are present, Claude's organisation policy, and the install state. It changes nothing.
+2. Compare the report with `global/machine-profiles/<profile>.md`. Tell the human in plain words what has changed, if anything: for example "Codex's Python now also has X" or "the Claude desktop app is no longer installed".
+   - Facts only the human knows (company rules, which apps are allowed) aren't detected. Ask one short question: "Has anything changed in what your company allows?"
+3. **With the human's yes:**
+   - update the profile to match;
+   - set **Last checked** to today and **Next check due** to one month later. If nothing changed, update only these two dates;
+   - bump the last number of `VERSION`, and add a line to `CHANGELOG.md`;
+   - re-run `<python> -B install/install.py`, so both apps get the new profile;
+   - if the master folder is a git repository with a remote, commit and push, so GitHub stays in step.
+4. If the human says "not now", change nothing. The check is offered again next time it's due.

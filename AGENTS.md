@@ -25,6 +25,7 @@ This is the **master copy** of the collab system, not a project. Codex reads thi
 - "Install this system on this computer" → `INSTALL.md` B.
 - "Update my installed settings" → `INSTALL.md` A.
 - "Uninstall the collab system" → `INSTALL.md` C.
+- "Check this computer" / "do the monthly check" → `INSTALL.md` D.
 - "Is it installed?" / "Status" → the check above. Explain it in plain words and change nothing.
 - Changes to the system itself (rules, template, tools):
   - edit the files here;

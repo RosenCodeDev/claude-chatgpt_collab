@@ -2,6 +2,8 @@
 
 <!-- The installing agent fills this in on a new computer, using read-only checks and the user's answers. See INSTALL.md. Remove these comments when done. -->
 
+- **Last checked:** <YYYY-MM-DD> · **Next check due:** <the same date + 1 month>. This is checked every month (section 4 above; how: master folder `INSTALL.md` section D).
+
 - **Computer:** <OS and version; company or personal; monitored by security tools? (ask the user)>
 - **AI tools allowed here:** <which apps the company allows, for example a ChatGPT/Codex desktop app, Claude Code in VS Code, Claude desktop; ask the user>
 - **Network:** <is there a web filter? Are package sites blocked? Ask the user; never test by downloading>

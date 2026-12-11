@@ -284,6 +284,7 @@ If something is blocked, they stop and tell you, rather than look for another ro
   2. It asks you about the new company's rules.
   3. It writes a new machine profile and installs.
   If the new place has only one of the two AIs, or one without an alarm feature, the system still works; that side runs in manual mode.
+- **Monthly check:** computers change (app updates, new company permissions). So once a month, an agent will offer, in one line, a quick read-only check of this computer's notes. Say yes, and it shows you what changed and updates the notes only with your OK. Say "not now", and it asks again in a later conversation. You can also ask any time: "check this computer".
 - **To remove it:** say "uninstall the collab system". Everything it changed was backed up first.
 
 ## 8. What's in this folder
@@ -318,8 +319,8 @@ If something is blocked, they stop and tell you, rather than look for another ro
       <td>The "set up this folder" instructions, installed into both apps</td>
     </tr>
     <tr>
-      <td><code>install/install.py</code>, <code>INSTALL.md</code></td>
-      <td>The installer and the instructions the agent follows</td>
+      <td><code>install/install.py</code>, <code>install/check_machine.py</code>, <code>INSTALL.md</code></td>
+      <td>The installer, the read-only monthly check, and the instructions the agent follows</td>
     </tr>
     <tr>
       <td><code>DESIGN_NOTES.md</code></td>

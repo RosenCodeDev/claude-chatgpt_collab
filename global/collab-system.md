@@ -1,4 +1,4 @@
-## 5. The Worker/Reviewer collab system (claude-chatgpt_collab v{{VERSION}})
+## 6. The Worker/Reviewer collab system (claude-chatgpt_collab v{{VERSION}})
 
 The user runs projects where two AI tools work as a team. One is the **Worker** (does the work) and the other is the **Reviewer** (checks it and never changes it). Either tool can fill either role. They take turns through shared files in the project's `_collab/` folder.
 
@@ -16,5 +16,6 @@ The user runs projects where two AI tools work as a team. One is the **Worker** 
 | "Status" / "where are we?" | Read `_collab/STATUS.md` and explain it in plain words. Change nothing. |
 | "Help" / "what can I say?" | List these commands in plain words, with one line each. |
 | "Install this system on this computer" / "update my installed settings" / "uninstall the collab system" | Follow `{{MASTER_FOLDER}}/INSTALL.md`. |
+| "Check this computer" / "do the monthly check" | Follow `{{MASTER_FOLDER}}/INSTALL.md` section D (read-only check, then update the profile only with the user's yes). |
 
 **Don't start auto-relay** until `_collab/STATUS.md` shows "Brief approved by human" with a date.

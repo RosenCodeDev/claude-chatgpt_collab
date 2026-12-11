@@ -1,5 +1,7 @@
 ## Machine profile: locked-down Windows work laptop
 
+- **Last checked:** 2026-12-11 · **Next check due:** 2027-01-11. This is checked every month (section 4 above; how: master folder `INSTALL.md` section D).
+
 - **Computer:** Windows 11 Enterprise company laptop, monitored by company security tools (endpoint detection, plus a Security Operations Centre that reviews alerts).
 - **AI tools allowed here:**
   - **ChatGPT / Codex desktop app.**
