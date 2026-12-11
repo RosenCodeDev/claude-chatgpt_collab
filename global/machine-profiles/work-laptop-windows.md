@@ -3,7 +3,9 @@
 - **Computer:** Windows 11 Enterprise company laptop, monitored by company security tools (endpoint detection, plus a Security Operations Centre that reviews alerts).
 - **AI tools allowed here:**
   - **ChatGPT / Codex desktop app.**
-  - **Claude Code, but only as the VS Code extension.** The Claude desktop app isn't allowed on this laptop.
+  - **Claude Code**, as the VS Code extension and, since 2026-12-11 (approved for this laptop), in the **Code tab of the Claude desktop app**. Both use the same settings in `~/.claude/` (these rules, the deny rules, the skills).
+  - For collab projects, use only Claude's **Code** tab or VS Code. Don't use desktop **chat** or **Cowork**: they don't follow the project's file and shell rules in the same way, and Cowork tasks may run in Anthropic's cloud.
+  - **Use only one Claude app per project at a time.** Both count as "Claude Code" in STATUS, so two Claude windows on the same project could both take the same turn.
 - **Network:** a company web filter blocks package sites such as PyPI. `pip install` fails with a "Restricted Website" page. Don't try mirrors or proxies.
 
 ### Approved toolbox
@@ -38,6 +40,9 @@
 
 - **Claude Code (VS Code):** a session-scoped recurring task, which Claude can create itself when asked (`/loop` is the manual way to do the same).
   - It runs only while VS Code and that chat stay open, and it expires on its own after 30 days at most.
+- **Claude Code (desktop app, Code tab):** expected to work the same way (a session loop), but **not yet confirmed**. The docs don't say whether `/loop` works there; test it in a pilot.
+  - The desktop app's own "scheduled tasks" have a minimum interval of one hour in the form, which is too slow for relaying turns.
+  - If the session loop doesn't work in the desktop app, use VS Code for auto-relay, or manual mode.
   - Cloud "routines" (cloud scheduled tasks) are disabled by company policy and aren't used.
 - **Codex (desktop app):** a **heartbeat automation** attached to the current thread, every N minutes. Codex creates it with its automation tool after the user approves.
 

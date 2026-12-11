@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 (2026-12-11)
+- The Claude desktop app is now approved on the work laptop. Its Code tab can fill the Claude role: it uses the same ~/.claude settings (rules, deny rules, skills).
+- New rule: use only one Claude app per project at a time (VS Code or the desktop Code tab), so two Claude windows can't take the same turn. Desktop chat and Cowork are not used for collab projects.
+- Desktop app's session loop for auto-relay is not yet confirmed (to test in a pilot). Fall back to VS Code or manual mode.
+
 ## 1.1.1 (2026-12-10)
 - Added AGENTS.md and CLAUDE.md at the master-folder root. Both apps read them automatically, so on a new computer the AI knows what this folder is, can tell whether the system is installed, and follows INSTALL.md.
 

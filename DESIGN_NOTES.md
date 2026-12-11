@@ -5,7 +5,7 @@ For the human and for future agents changing the system. Version 1.0.0, 2026-12-
 ## The problem
 
 Two company-approved AI tools, used together as a Worker and a Reviewer:
-- **Claude Code**, available only as a VS Code extension;
+- **Claude Code**, at first only as a VS Code extension; since 2026-12-11 also the Code tab of the Claude desktop app, with the same settings, but one Claude app per project;
 - **ChatGPT/Codex**, as a desktop app.
 
 They take turns through shared files. Earlier versions of this way of working needed the human to type "you are the WORKER/REVIEWER, take your turn" for every turn, so the human was the bottleneck. The laptop is locked down and monitored, and harmless work was flagged twice for compiling code that a script then ran.

@@ -149,7 +149,7 @@ Everything is built to stay inside the safety rules of a locked-down, monitored 
     <tr>
       <td>1</td>
       <td>Prepare</td>
-      <td>Make a folder. Open it in VS Code (File → Open Folder, then a new Claude chat) and in the ChatGPT app (a new chat with this folder as the project).</td>
+      <td>Make a folder. Open it in Claude, either VS Code (File → Open Folder, then a new Claude chat) or the Claude desktop app's <b>Code</b> tab (only one of the two per project). Also open it in the ChatGPT app (a new chat with this folder as the project).</td>
       <td>—</td>
     </tr>
     <tr>

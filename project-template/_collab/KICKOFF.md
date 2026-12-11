@@ -39,7 +39,7 @@ Tell the human exactly what to do, in plain words:
 
 > Now open this same folder in **<the other app>**:
 > - **ChatGPT/Codex app:** start a new chat, and pick this folder as the project or workspace.
-> - **VS Code (Claude):** File → Open Folder → this folder, then open a new Claude chat.
+> - **Claude:** in VS Code (File → Open Folder → this folder, then a new Claude chat), or in the Claude desktop app's **Code** tab with this folder selected. Use only one Claude app per project.
 >
 > Then paste: **Please check the brief of this collab project.**
 

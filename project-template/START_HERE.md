@@ -156,7 +156,7 @@ You don't need exact wording: say things in your own words. If you forget, type 
 
 1. Put your source files in `inputs/`.
 2. Open this folder in both apps:
-   - **VS Code:** File → Open Folder, then a new Claude chat.
+   - **Claude:** in VS Code (File → Open Folder, then a new Claude chat), **or** in the Claude desktop app's **Code** tab with this folder selected. Use only one of the two per project.
    - **ChatGPT/Codex app:** a new chat, with this folder picked as the project.
 3. Kick off in the Worker's app, then let the other app check the brief. The agents tell you exactly what to paste where.
 4. Give your approval, then type **start auto-relay** in both apps. You can leave; keep the laptop awake and both apps open.
