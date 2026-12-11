@@ -302,6 +302,10 @@ If something is blocked, they stop and tell you, rather than look for another ro
       <td>This guide</td>
     </tr>
     <tr>
+      <td><code>AGENTS.md</code>, <code>CLAUDE.md</code></td>
+      <td>Instructions the AI apps read automatically when this folder is opened. They explain what this folder is and how to tell whether the system is installed on the computer.</td>
+    </tr>
+    <tr>
       <td><code>project-template/</code></td>
       <td>The blank project binder that gets copied into each new project</td>
     </tr>

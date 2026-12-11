@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.1 (2026-12-10)
+- Added AGENTS.md and CLAUDE.md at the master-folder root. Both apps read them automatically, so on a new computer the AI knows what this folder is, can tell whether the system is installed, and follows INSTALL.md.
+
 ## 1.1.0 (2026-12-10)
 - Deliverables now come in exactly the format the brief names (Word, PDF, PowerPoint, Excel, markdown...). Kickoff checks that each format can be produced with the approved tools; Worker and Reviewer check the real files.
 - The Excel copy of markdown tables is now optional (brief setting; default no) and never applies to non-markdown deliverables.
