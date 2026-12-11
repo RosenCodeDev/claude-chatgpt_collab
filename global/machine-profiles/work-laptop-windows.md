@@ -11,6 +11,10 @@
 ### Approved toolbox
 
 - **Python: use the copy bundled with Codex**, never `python` on PATH (that's only a Microsoft Store stub).
+  - It's the **only** working Python on this laptop, and **every** AI app uses it: Codex, Claude in VS Code, and Claude in the desktop app.
+  - The Claude apps bring no Python or Node of their own (checked 2026-12-11: only Claude's own `claude.exe` and an updater).
+  - Running this Python isn't "one AI launching another": it's a script runner, not the Codex agent.
+  - If the Codex app is ever uninstalled, this Python goes with it. Then stop and ask the user; never install a replacement.
   - Git Bash: `~/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe -B script.py`
   - PowerShell: `& "$env:USERPROFILE\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe" -B script.py`
   - Python 3.12 with the standard library plus (checked 2026-12-10): **numpy, pandas, Pillow, lxml, python-docx, python-pptx, openpyxl, reportlab, pypdf, pdfplumber**. No matplotlib. Codex updates may change this list; check with `python -B -c "import docx"` and similar. Never install anything that's missing.

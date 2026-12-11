@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.1 (2026-12-11)
+- Machine profile: noted that the Codex-bundled Python is the only Python on the laptop and is used by every AI app (Codex, Claude in VS Code, Claude desktop). The Claude apps bring no Python or Node of their own (checked).
+
 ## 1.2.0 (2026-12-11)
 - The Claude desktop app is now approved on the work laptop. Its Code tab can fill the Claude role: it uses the same ~/.claude settings (rules, deny rules, skills).
 - New rule: use only one Claude app per project at a time (VS Code or the desktop Code tab), so two Claude windows can't take the same turn. Desktop chat and Cowork are not used for collab projects.
