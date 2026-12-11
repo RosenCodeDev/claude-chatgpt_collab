@@ -1,0 +1,63 @@
+# AUTO-RELAY: taking turns without the human pressing Enter
+
+Each AI app wakes **itself** up every few minutes using its own built-in feature ("the alarm"), reads `STATUS.md`, and takes its turn when it's due. **Neither app ever launches, types into or controls the other.** They cooperate only through the files. Stopping needs one app; starting needs both, because each app can only switch on its own alarm.
+
+**The alarm in each tool:**
+- **Claude Code (VS Code extension):** create a session-scoped recurring task with your scheduling tool (CronCreate). Use a cron of `*/<interval> * * * *`, with the prompt `Auto-relay tick: follow _collab/AUTO_RELAY.md → Each tick`. If you have no scheduling tool, ask the human to type: `/loop <interval>m Auto-relay tick: follow _collab/AUTO_RELAY.md → Each tick`. To stop it, find it with CronList and remove it with CronDelete (or tell the human to stop the loop). The alarm runs only while VS Code and this chat stay open.
+- **Codex (desktop app):** use the automation tool to create a **heartbeat** automation attached to **this thread**, every `<interval>` minutes, with the prompt `Auto-relay tick: follow _collab/AUTO_RELAY.md → Each tick`. Propose it for the human's approval if your tool asks for that. To stop it, delete that automation.
+- **Any other tool:** if it has no built-in self-wake feature, it runs in manual mode. Tell the human to type "Take your turn" in that app when STATUS says it's that app's turn.
+
+`<interval>` = **Check interval** in BRIEF.md (default 5 minutes).
+
+---
+
+## Starting (the human says "start auto-relay", "resume", "let them run"…)
+
+1. Read STATUS.md. **If "Brief approved by human" isn't "yes" with a date, don't start.** Tell the human the brief must be approved first, and what's still missing.
+2. Update STATUS:
+   - **Auto-relay** = `ON`;
+   - **Relay started** = now, if Auto-relay was OFF or PAUSED before (otherwise leave it);
+   - **Last updated**.
+3. Create **your own** alarm (above). Never try to create the other app's alarm.
+4. Tell the human, in plain words:
+   - If Auto-relay was already ON when you read STATUS, the other app started first. Say: "Both alarms are on. You can leave. I'll stop by myself when the work is ready for your review."
+   - Otherwise say: "My alarm is on. Now type **start auto-relay** in **<the other app>**. It will ask you to approve its alarm."
+5. If it's your turn now and **Turn state** is READY, start the turn straight away (`AGENTS.md` → Taking a turn).
+
+## Each tick (when your alarm fires)
+
+Keep idle ticks cheap: **read only the top table of STATUS.md**, decide, and reply in one short line. Don't read other files unless you're taking a turn.
+
+1. **Auto-relay is OFF or PAUSED** → remove your alarm. Reply in one line, for example "Relay paused by the human; my alarm is off." Stop.
+2. **Whose turn is `HUMAN REVIEW` or starts with `HUMAN`** → remove your alarm. Reply "Waiting for the human: <reason>; my alarm is off." Stop.
+3. **It's your role's turn:**
+   - **Turn state READY:**
+     - First check the **max run time**. If now minus **Relay started** is more than **Max run time**, don't start. Set Auto-relay = `OFF (max run time reached)`, write a line in **Message for the human**, remove your alarm, and stop.
+     - Otherwise, take the full turn (`AGENTS.md` → Taking a turn).
+   - **Turn state IN PROGRESS for your own role** → a previous session was interrupted. Resume it (protocol §2).
+4. **It's the other role's turn:**
+   - Turn state READY and **Last updated** more than **30 minutes** ago → the other app isn't picking up its turn. It may be closed, or its alarm may be off.
+   - Turn state IN PROGRESS and **Last updated** more than **90 minutes** ago → the other app looks stuck. It may be waiting for a permission prompt.
+   - **In either case:** remove your alarm. Reply in a short message the human will see when they return, saying which app looks stuck, since when, and what to check. **Don't write to STATUS.** Stop.
+   - Otherwise, reply in one line ("Not my turn: <role>, <state>.") and do nothing else.
+
+## Ending a turn under auto-relay
+
+Follow your role file as usual. **When you set Whose turn to `HUMAN REVIEW` or `HUMAN: …`:**
+- also set **Auto-relay** = `OFF (<reason>)`;
+- write a plain-language **Message for the human**: what's ready, where to look (`deliverables/HUMAN_REVIEW.md`) and what they need to decide;
+- remove your alarm.
+
+The other app switches its alarm off at its next tick.
+
+**Never work around a permission prompt or a security block** to keep the relay going. Waiting for the human is the correct behaviour.
+
+## Pausing (the human says "pause", "stop the relay", "hold on"…)
+
+1. Set **Auto-relay** = `PAUSED (by the human, <time>)` and **Last updated**. If you're the app whose turn it is and you were interrupted mid-turn, leave Turn state as `IN PROGRESS`, so the turn can resume later.
+2. Remove your own alarm.
+3. Tell the human: "Paused. My alarm is off. **<The other app>** will notice within about <interval> minutes and switch its alarm off too. If it's in the middle of a turn, it finishes that turn first, unless you press its Stop button. Tell me what you'd like to change. When you're ready, type **resume** in both apps."
+4. When the human then gives new direction:
+   - discuss it until you're aligned;
+   - record it as a **Human entry** (`HN.k`) in `REVIEW_CHAT.md`, and update BRIEF.md only if the human says the brief itself changes;
+   - then remind them to type **resume** in both apps.

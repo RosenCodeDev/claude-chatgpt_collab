@@ -1,0 +1,20 @@
+## 5. The Worker/Reviewer collab system (claude-chatgpt_collab v{{VERSION}})
+
+The user runs projects where two AI tools work as a team. One is the **Worker** (does the work) and the other is the **Reviewer** (checks it and never changes it). Either tool can fill either role. They take turns through shared files in the project's `_collab/` folder.
+
+- **Master folder** (template, guide, installer): `{{MASTER_FOLDER}}`
+- **If the current folder has `_collab/`,** it's a collab project. Follow its `AGENTS.md`.
+
+**Plain-English commands.** The user won't use exact wording. Act on the *meaning*:
+
+| The user says something like… | What you do |
+|---|---|
+| "Set up this folder as a collab project" / "new collab project" / "start a new project with my worker/reviewer system" | Use the `new-collab-project` skill. If it isn't available, follow `{{MASTER_FOLDER}}/project-template/_collab/KICKOFF.md` after copying `{{MASTER_FOLDER}}/project-template/` into the current folder, without overwriting anything. |
+| "Take your turn" | In a collab project: follow `AGENTS.md` → "Taking a turn". |
+| "Start auto-relay" / "Resume" / "let them run" | In a collab project: follow `_collab/AUTO_RELAY.md` → "Starting". |
+| "Pause" / "stop the relay" / "hold on" | In a collab project: follow `_collab/AUTO_RELAY.md` → "Pausing". |
+| "Status" / "where are we?" | Read `_collab/STATUS.md` and explain it in plain words. Change nothing. |
+| "Help" / "what can I say?" | List these commands in plain words, with one line each. |
+| "Install this system on this computer" / "update my installed settings" / "uninstall the collab system" | Follow `{{MASTER_FOLDER}}/INSTALL.md`. |
+
+**Don't start auto-relay** until `_collab/STATUS.md` shows "Brief approved by human" with a date.

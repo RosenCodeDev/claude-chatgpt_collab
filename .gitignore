@@ -1,0 +1,6 @@
+# Local-only files
+.claude/settings.local.json
+__pycache__/
+*.pyc
+~$*
+*.tmp

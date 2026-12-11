@@ -1,0 +1,67 @@
+# KICKOFF: agreeing the task with the human (Round 0)
+
+Whichever app the human starts with runs this kickoff. The human isn't technical. Use plain language, ask a few questions at a time, offer sensible defaults, and give a recommendation rather than a list of options.
+
+## Step 1: Interview
+
+Cover all of these. Skip anything the human has already told you.
+
+1. **Goal:** what should exist at the end, and who is it for?
+2. **Inputs:** which files or information should be used? Suggest copying them into `inputs/`. If they must stay where they are, record their full paths in the brief as read-only references.
+3. **Deliverables:** what files should come out (format, rough size or length), in `deliverables/`.
+4. **What "done and good" looks like:** turn the human's answer into **3–8 acceptance criteria that a reviewer can test**. Propose them yourself, and the human confirms. Example: "Every number in the summary matches the source spreadsheet," not "high quality".
+5. **Decisions reserved for the human:** what the agents must never decide on their own.
+6. **Sensitive content:** client names, personal data or anything confidential in the inputs? Note how it should be handled.
+7. **Roles:** who is the Worker and who is the Reviewer? Default: Worker = Claude Code, Reviewer = Codex. Either way works.
+8. **Checkpoints:** propose 1–3. A typical set is Checkpoint 1 = plan or first draft, and Checkpoint 2 = final version.
+9. **Limits** (offer the defaults): maximum review rounds **4**, maximum auto-relay run time **6 hours**, check interval **5 minutes**.
+
+## Step 2: Write the brief and agree it
+
+- Fill in `_collab/BRIEF.md` (keep its headings).
+- Show the human a **short plain-language summary**, not the whole file, and ask: "Is this right?"
+- Repeat until they're happy.
+
+## Step 3: Set up the project files
+
+- `_collab/STATUS.md`:
+  - Roles as agreed; **Brief approved by human** = `no`; **Auto-relay** = `OFF`; Round `0 of <max>`; Stage = `Kickoff: brief check by the other app`; **Turn state** = READY; **Last updated**.
+  - **Whose turn** = the role of the **other** app. The app that didn't write the brief checks it with fresh eyes.
+- `_collab/REVIEW_CHAT.md`: add `## Round 0: Kickoff, YYYY-MM-DD` with a three-line summary of the brief, then a handoff block.
+- `_collab/WORK_LOG.md`: add L-001 "Kickoff: brief written".
+
+## Step 4: Hand the brief check to the other app
+
+Tell the human exactly what to do, in plain words:
+
+> Now open this same folder in **<the other app>**:
+> - **ChatGPT/Codex app:** start a new chat, and pick this folder as the project or workspace.
+> - **VS Code (Claude):** File → Open Folder → this folder, then open a new Claude chat.
+>
+> Then paste: **Please check the brief of this collab project.**
+
+## Step 5: The brief check (done by the other app)
+
+- Read AGENTS.md, BRIEF.md and STATUS.md.
+- Check that:
+  - every acceptance criterion is testable;
+  - the inputs exist and can be read with the approved tools;
+  - the deliverables, checkpoints and limits are clear.
+- If you're the Reviewer, make the inputs baseline (`ROLE_REVIEWER.md` → R1).
+- **Ask the human directly** about anything unclear. With their OK, append the answers to BRIEF.md under **Clarifications agreed at kickoff**.
+- Post a short note under Round 0 in the chat: "Brief checked; <n> clarifications added."
+
+## Step 6: The human's approval (in whichever app the human is in)
+
+When the human says something like "approved", "looks good, go" or "approved, start auto-relay":
+
+1. In STATUS, set:
+   - **Brief approved by human** = `yes, YYYY-MM-DD HH:MM`;
+   - **Whose turn** = WORKER and **Turn state** = READY;
+   - Round `0 of <max>`;
+   - Stage = `Checkpoint 1: W1 Plan`;
+   - **Last updated**.
+2. Record a Human entry `H0.1 Brief approved` in REVIEW_CHAT.md.
+3. If they also said "start auto-relay", follow `AUTO_RELAY.md` → Starting. Otherwise tell them:
+
+> The brief is approved. To let the agents work on their own, type **start auto-relay** here and then in **<the other app>**. Or, to run turn by turn, type **take your turn** in **<the Worker's app>**.

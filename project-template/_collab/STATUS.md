@@ -1,0 +1,23 @@
+# STATUS
+
+<!-- Overwrite the values at the end of every turn. Keep the fields, and keep this file under 40 lines. History lives in WORK_LOG.md and REVIEW_CHAT.md. -->
+
+| Field | Value |
+|---|---|
+| **Whose turn** | WORKER |
+| **Turn state** | READY |
+| **Roles** | Worker = Claude Code · Reviewer = Codex |
+| **Brief approved by human** | no |
+| **Auto-relay** | OFF |
+| **Relay started** | — |
+| **Max run time** | 6 hours |
+| **Round** | 0 of 4 |
+| **Stage** | Kickoff: not started |
+| **What to do next** | Run the kickoff (`_collab/KICKOFF.md`) with the human. |
+| **Open items** | OPEN 0 · DISPUTED 0 · FIXED 0 · ESCALATED 0 |
+| **Last updated** | — |
+| **Message for the human** | — |
+
+Values for **Whose turn**: `WORKER` · `REVIEWER` · `HUMAN REVIEW` · `HUMAN: decision needed`.
+Values for **Turn state**: `READY` · `IN PROGRESS: <Role> (<Tool>) since <YYYY-MM-DD HH:MM>`.
+Values for **Auto-relay**: `OFF` · `ON` · `PAUSED (by the human, <time>)` · `OFF (<reason>)`.

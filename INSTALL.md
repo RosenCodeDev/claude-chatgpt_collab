@@ -1,0 +1,66 @@
+# INSTALL: instructions for the AI agent doing an install, update or uninstall
+
+The human isn't technical. Explain each step in one plain sentence, and ask before changing anything outside this folder. **Safety first:** installing this system never needs downloading, installing software, compiling, admin rights, registry changes or scheduled tasks. If any step seems to need one of these, stop and tell the human.
+
+## A. Update on a computer where it's already installed ("update my installed settings")
+
+1. Find the approved Python from the machine profile in use. On the work laptop it's `~/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe`.
+2. From this folder, run `<python> -B install/install.py --check` and show the human what's outdated.
+3. Run `<python> -B install/install.py --profile <profile>`, using the profile named in the installed `~/.claude/CLAUDE.md` header (default `work-laptop-windows`).
+4. Tell the human to restart the Codex app and open a new Claude chat.
+
+## B. Install on a new computer ("install this system on this computer")
+
+### B1. Look around (read-only commands only)
+- **OS and shells:** Windows/macOS/Linux; Git Bash? PowerShell version?
+- **AI tools present:**
+  - Claude Code: `~/.claude/` exists?
+  - Codex: `~/.codex/` exists?
+  - Others?
+- **A usable Python that is already there:**
+  - one bundled with an AI tool (for example `~/.cache/codex-runtimes/*/dependencies/python/python.exe`);
+  - or a real system Python. On Windows, a `python` that opens the Microsoft Store doesn't count.
+  - **Never install one.**
+- **Self-wake features:**
+  - Claude Code: session scheduled tasks / `/loop`.
+  - Codex app: heartbeat automations.
+  - If unsure, mark "to be tested in a pilot".
+- **Org policy hints:** for example `~/.claude/policy-limits.json`. Read only.
+
+### B2. Ask the human (plain language, a few questions at a time)
+- Is this a company computer? Is it monitored by security tools? Is there a web filter?
+- Which AI apps does the company allow, and in which form (desktop app, VS Code extension, browser)?
+- Is anything explicitly forbidden (compilers, scripting, certain sites)?
+- Which app should usually be the Worker, and which the Reviewer?
+
+### B3. Write the machine profile
+Copy `global/machine-profiles/_TEMPLATE.md` to `global/machine-profiles/<short-name>.md` and fill it in from B1 and B2. Show the human a short summary and get their OK.
+
+### B4. Check the blocking rules
+- `global/claude-deny-rules.json` and `global/codex-rules/collab-safety.rules` are written for Windows plus Git Bash. Keep them on any computer, because blocking downloads, installs and compilers is always safe.
+- Add anything the new company forbids.
+- If Codex isn't present, the installer still writes its files harmlessly.
+- On a computer without the Codex-bundled Python, update the Python line in `project-template/.claude/settings.json` (the `allow` list) to the approved Python.
+
+### B5. Install
+- **If a Python is available:**
+  1. Run `<python> -B install/install.py --profile <short-name> --dry-run`, and show the human what will change.
+  2. Then run it without `--dry-run`.
+- **If no Python is available,** do by hand what `install/install.py` does (its docstring lists every target):
+  - build the global text: core rules + machine profile + collab-system, with `{{MASTER_FOLDER}}` and `{{VERSION}}` filled in, between the BEGIN/END markers;
+  - write it into `~/.claude/CLAUDE.md` and/or `~/.codex/AGENTS.md`, keeping any text already there;
+  - add the deny rules to `~/.claude/settings.json`;
+  - copy the rules file and the skill.
+  Back up every file before changing it.
+
+### B6. Verify
+1. Open a **new** chat in each app, in an unrelated folder, and ask: "What are the laptop safety rules?" It should answer from the installed rules.
+2. In Claude, ask it to run the harmless `curl --version`. It must be **blocked**.
+3. Optionally, run a small pilot project with auto-relay (see README §2) to confirm both alarms work on this computer.
+
+Record anything learned in the machine profile, and add a line to `CHANGELOG.md`.
+
+## C. Uninstall ("uninstall the collab system")
+
+1. Run `<python> -B install/install.py --uninstall --dry-run` and show the human the list.
+2. Then run it without `--dry-run`. It removes only what it added, keeps the human's own text and settings, and backs everything up to `~/.collab-install-backups/<timestamp>/` first.

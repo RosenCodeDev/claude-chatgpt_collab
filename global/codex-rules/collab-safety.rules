@@ -1,0 +1,24 @@
+# Installed by claude-chatgpt_collab into ~/.codex/rules/. Commands Codex must never run on this computer.
+# A seatbelt, not a guarantee: the written rules in ~/.codex/AGENTS.md remain the main control.
+# To remove: delete this file and restart the Codex app.
+
+prefix_rule(pattern = ["csc"], decision = "forbidden", justification = "Compiling is not allowed on this computer (safety rule 1). Ask the user.")
+prefix_rule(pattern = ["dotnet"], decision = "forbidden", justification = "Compiling is not allowed on this computer (safety rule 1). Ask the user.")
+prefix_rule(pattern = ["msbuild"], decision = "forbidden", justification = "Compiling is not allowed on this computer (safety rule 1). Ask the user.")
+prefix_rule(pattern = ["curl"], decision = "forbidden", justification = "Downloading is not allowed on this computer (safety rule 4). Ask the user.")
+prefix_rule(pattern = ["wget"], decision = "forbidden", justification = "Downloading is not allowed on this computer (safety rule 4). Ask the user.")
+prefix_rule(pattern = ["Invoke-WebRequest"], decision = "forbidden", justification = "Downloading is not allowed on this computer (safety rule 4). Ask the user.")
+prefix_rule(pattern = ["Invoke-RestMethod"], decision = "forbidden", justification = "Downloading is not allowed on this computer (safety rule 4). Ask the user.")
+prefix_rule(pattern = ["Start-BitsTransfer"], decision = "forbidden", justification = "Downloading is not allowed on this computer (safety rule 4). Ask the user.")
+prefix_rule(pattern = ["pip"], decision = "forbidden", justification = "Installing is not allowed on this computer (safety rule 3). Ask the user.")
+prefix_rule(pattern = ["pip3"], decision = "forbidden", justification = "Installing is not allowed on this computer (safety rule 3). Ask the user.")
+prefix_rule(pattern = ["npm"], decision = "forbidden", justification = "Installing is not allowed on this computer (safety rule 3). Ask the user.")
+prefix_rule(pattern = ["npx"], decision = "forbidden", justification = "Installing is not allowed on this computer (safety rule 3). Ask the user.")
+prefix_rule(pattern = ["uv"], decision = "forbidden", justification = "Installing is not allowed on this computer (safety rule 3). Ask the user.")
+prefix_rule(pattern = ["winget"], decision = "forbidden", justification = "Installing is not allowed on this computer (safety rule 3). Ask the user.")
+prefix_rule(pattern = ["choco"], decision = "forbidden", justification = "Installing is not allowed on this computer (safety rule 3). Ask the user.")
+prefix_rule(pattern = ["Install-Module"], decision = "forbidden", justification = "Installing is not allowed on this computer (safety rule 3). Ask the user.")
+prefix_rule(pattern = ["schtasks"], decision = "forbidden", justification = "Scheduled tasks look like getting around security (safety rule 5). Ask the user.")
+prefix_rule(pattern = ["Register-ScheduledTask"], decision = "forbidden", justification = "Scheduled tasks look like getting around security (safety rule 5). Ask the user.")
+prefix_rule(pattern = ["Set-ExecutionPolicy"], decision = "forbidden", justification = "Changing execution policy looks like getting around security (safety rule 5). Ask the user.")
+prefix_rule(pattern = ["claude"], decision = "forbidden", justification = "One AI tool must not launch another (safety rule 6). Cooperate through files.")
