@@ -33,6 +33,7 @@ Computers change: app updates add or remove tools, and company rules change. The
 - **If the date has passed,** mention it **once**, in one line at the end of your reply: "It's time for the monthly check of this computer's settings (read-only, a couple of minutes). Want me to do it now?" If the user says no or later, don't ask again in this conversation.
 - **Also offer the check, at any time, if part of the profile turns out to be wrong.** For example: the Python path is missing, a listed library fails to import, or an app has appeared or disappeared. Never look for a workaround instead.
 - **How:** master folder `INSTALL.md` section D. The check itself only looks. Updating the profile and its dates needs the user's yes.
+- **What the check may change:** only the machine profile and its dates. Never these safety rules, the blocking rules, the protocol or the template, unless the user asks for that specifically.
 
 ## 5. Working preferences of this user
 

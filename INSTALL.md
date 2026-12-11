@@ -79,3 +79,9 @@ The installed rules (section 4) say when to offer this: once a month, at most on
    - re-run `<python> -B install/install.py`, so both apps get the new profile;
    - if the master folder is a git repository with a remote, commit and push, so GitHub stays in step.
 4. If the human says "not now", change nothing. The check is offered again next time it's due.
+
+**Limits on what this check may change:**
+- **Only** the machine profile (the notes about this computer) and its two dates. The version number and changelog are bookkeeping.
+- **Never** the safety rules (`global/core-rules.md`), the blocking rules, the protocol or the project template.
+- If the check suggests one of those should change (for example, a newly allowed app), say so and explain why. Change it only if the human asks for that specifically.
+- A check never loosens a safety rule on its own.

@@ -57,6 +57,18 @@ def main():
             line(True, "%s %s" % (lib, getattr(mod, "__version__", "")))
         except Exception as e:  # missing or broken: report only
             line(False, "%s not available (%s)" % (lib, type(e).__name__))
+    # Everything else in this Python's library folder, so new bundled libraries are noticed too
+    known = {l.lower() for l in LIBS}
+    others = set()
+    for p in sys.path:
+        if p.lower().endswith("site-packages") and os.path.isdir(p):
+            for n in os.listdir(p):
+                base = n.split(".")[0].split("-")[0]
+                if (n.endswith((".dist-info", ".egg-info", ".pth")) or n.startswith("_")
+                        or n in ("__pycache__", "README.txt") or base.lower() in known):
+                    continue
+                others.add(base)
+    line(None, "other libraries present: " + (", ".join(sorted(others, key=str.lower)) or "none"))
 
     print("\nCommand-line tools found on PATH")
     for t in TOOLS:

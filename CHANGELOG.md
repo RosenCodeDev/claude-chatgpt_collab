@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 (2026-12-11)
+- check_machine.py also lists every other library in the bundled Python, so newly bundled libraries are noticed.
+- Stated the limits of the monthly check: it may update only the machine profile and its dates, never the safety rules, blocking rules, protocol or template unless the user asks specifically.
+
 ## 1.3.0 (2026-12-11)
 - Monthly check of the computer: the machine profile now has "Last checked" and "Next check due" dates (monthly). The global rules say agents offer the check once, in one line, only when it's due (or when part of the profile is found to be wrong), never during unattended turns.
 - New read-only script install/check_machine.py (Python and libraries, tools, AI apps present, Claude org policy, install state) and INSTALL.md section D.
