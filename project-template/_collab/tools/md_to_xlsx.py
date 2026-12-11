@@ -1,4 +1,7 @@
-"""md_to_xlsx.py: make the Excel companion of a markdown deliverable (one tab per HTML product-table).
+"""md_to_xlsx.py: make an Excel copy of the tables in a markdown file (one tab per HTML product-table).
+
+Use it only when BRIEF.md says "Excel copy of markdown tables: yes". Deliverables requested in other formats
+(Word, PDF, PowerPoint, Excel) are built directly in that format, not through this tool.
 
 Pure Python standard library plus lxml (both in the approved bundled Python). No Excel, no network, nothing
 compiled. The .xlsx is written directly as Office Open XML.

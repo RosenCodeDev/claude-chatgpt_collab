@@ -29,7 +29,8 @@ Ask the human directly about anything vague, while they're there. With their OK,
 ### R1 Integrity checks (you, or one subagent)
 - The deliverables named in the checkpoint exist and are complete: nothing missing, nothing extra.
 - `inputs/` is unchanged. Compare it with the file list and MD5s recorded at kickoff in `_collab/reviewer/inputs-baseline.md`; make that baseline at Round 0 if it doesn't exist yet.
-- Formats follow BRIEF.md and protocol §9. An Excel companion exists if needed, and it isn't older than its `.md`.
+- Each deliverable is in **the format BRIEF.md names**, and the actual file opens and reads correctly (check it with `office_to_text.py` or by viewing it). Review the real file, not a draft of it.
+- Markdown files for the human follow protocol §9. An Excel copy exists only if BRIEF.md asks for one, and it isn't older than its `.md`.
 - The Worker's log shows the QC steps were done (W3, including the blind verification).
 
 Save the output to `_collab/reviewer/round-NN-integrity.md`.

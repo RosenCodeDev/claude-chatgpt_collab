@@ -156,7 +156,7 @@ Everything is built to stay inside the safety rules of a locked-down, monitored 
       <td>2</td>
       <td>Kickoff</td>
       <td>In the app you want as <b>Worker</b>, say <b>"set up this folder as a collab project"</b>. Answer its questions.</td>
-      <td>Sets up the folder and interviews you: goal, inputs, deliverables, tests for "done", decisions reserved for you, roles, limits. Writes the brief and shows you a summary.</td>
+      <td>Sets up the folder and interviews you: goal, inputs, deliverables <b>in whatever format you want</b> (Word, PDF, PowerPoint, Excel, markdown…), tests for "done", decisions reserved for you, roles, limits. It tells you straight away if a format can't be made safely on this laptop. Writes the brief and shows you a summary.</td>
     </tr>
     <tr>
       <td>3</td>

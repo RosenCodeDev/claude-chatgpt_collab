@@ -8,7 +8,10 @@ Cover all of these. Skip anything the human has already told you.
 
 1. **Goal:** what should exist at the end, and who is it for?
 2. **Inputs:** which files or information should be used? Suggest copying them into `inputs/`. If they must stay where they are, record their full paths in the brief as read-only references.
-3. **Deliverables:** what files should come out (format, rough size or length), in `deliverables/`.
+3. **Deliverables:** what files should come out, in `deliverables/`, **in the human's chosen format**: Word, PDF, PowerPoint, Excel, markdown, or something else. Also ask about rough size or length, and any template or layout to follow.
+   - Check each format against the machine profile ("Producing files"), and say plainly whether the approved tools can make it.
+   - If they can't, say so now, and propose the closest safe alternative. Never plan to install a converter.
+   - Only if a deliverable is a markdown file with tables, ask: "Do you also want an Excel copy of the tables?" (default: no).
 4. **What "done and good" looks like:** turn the human's answer into **3–8 acceptance criteria that a reviewer can test**. Propose them yourself, and the human confirms. Example: "Every number in the summary matches the source spreadsheet," not "high quality".
 5. **Decisions reserved for the human:** what the agents must never decide on their own.
 6. **Sensitive content:** client names, personal data or anything confidential in the inputs? Note how it should be handled.
@@ -46,6 +49,7 @@ Tell the human exactly what to do, in plain words:
 - Check that:
   - every acceptance criterion is testable;
   - the inputs exist and can be read with the approved tools;
+  - each deliverable's format can actually be produced with the approved tools (machine profile → "Producing files");
   - the deliverables, checkpoints and limits are clear.
 - If you're the Reviewer, make the inputs baseline (`ROLE_REVIEWER.md` → R1).
 - **Ask the human directly** about anything unclear. With their OK, append the answers to BRIEF.md under **Clarifications agreed at kickoff**.

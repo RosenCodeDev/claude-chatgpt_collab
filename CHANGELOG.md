@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 (2026-12-10)
+- Deliverables now come in exactly the format the brief names (Word, PDF, PowerPoint, Excel, markdown...). Kickoff checks that each format can be produced with the approved tools; Worker and Reviewer check the real files.
+- The Excel copy of markdown tables is now optional (brief setting; default no) and never applies to non-markdown deliverables.
+- Machine profile corrected: the Codex-bundled Python now includes python-docx, python-pptx, openpyxl, reportlab, pypdf, pdfplumber and pandas (tested). New "Producing files" table.
+
 ## 1.0.0 (2026-12-10)
 - First version:
   - global safety rules (core plus machine profile) and blocking rules for Claude and Codex;

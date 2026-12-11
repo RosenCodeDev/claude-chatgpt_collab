@@ -180,7 +180,7 @@ You don't need exact wording: say things in your own words. If you forget, type 
     </tr>
     <tr>
       <td><code>deliverables/</code></td>
-      <td>Yes. The results appear here, including <code>HUMAN_REVIEW.md</code>.</td>
+      <td>Yes. The results appear here, in the formats you asked for (Word, PDF, PowerPoint, Excel…), plus a short <code>HUMAN_REVIEW.md</code> listing what needs your decision.</td>
     </tr>
     <tr>
       <td><code>_collab/</code></td>

@@ -22,7 +22,12 @@ They take turns through shared files. Earlier versions of this way of working ne
    (Kept from the earlier protocol.)
 5. **Everything has to be resumable from files.** Any turn can run in a fresh session or a different tool. (Kept.)
 6. **Smaller files.** The earlier protocol was 48 KB and was re-read every turn. → The core protocol and the role files are split, so each role reads only its own file. STATUS stays under 40 lines, which keeps idle auto-relay checks cheap.
-7. **HTML tables and Excel copies only where the human reads.** Agent files use plain markdown (the human's decision, 2026-12-10).
+7. **The output format is the human's choice, per project.** The earlier project's "markdown report plus Excel copy" was specific to that task.
+   - Deliverables now come in whatever format the brief names (Word, PDF, PowerPoint, Excel, markdown…), checked at kickoff against what the approved tools can produce.
+   - HTML tables apply only to markdown files the human reads.
+   - The Excel copy of markdown tables happens only if the brief asks for it.
+   - Agent files use plain markdown.
+   (The human's decisions, 2026-12-10.)
 
 ## How the relay is automated, and why this way
 

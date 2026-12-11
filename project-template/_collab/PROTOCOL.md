@@ -126,11 +126,20 @@ Append only. Add one entry per completed step, per review-driven change and per 
 
 **If something is blocked, stop and tell the human.** A stricter requirement never justifies a riskier tool; check `_collab/tools/` first, then ask. An unattended turn that needs a yes doesn't guess. It sets **Whose turn** to `HUMAN: decision needed`, writes the question in **Message for the human**, and stops.
 
-## §9 Formatting
+## §9 Output formats and formatting
 
-- **Agent files** (everything in `_collab/`): plain markdown. Native `|` tables are fine. Keep files short; STATUS stays under 40 lines.
-- **Files for the human** (everything in `deliverables/`, and `START_HERE.md`):
-  - Every table uses the **product-table HTML format**. Copy the `<style>` block and the skeleton from `_collab/templates/table-style.md`, with one `<style>` block per file, directly under its `# Title`.
-  - Inside cells, write HTML (`<b>`, `<code>`), and escape `&`, `<` and `>`.
-  - `<td class="null-cell">` (yellow) is reserved for cells that need the human's attention.
-- **Excel companion:** every final deliverable in `deliverables/` that contains tables gets an `.xlsx` with the same name. Make it with `_collab/tools/md_to_xlsx.py` (one tab per table, yellow cells kept). Regenerate it whenever the `.md` changes, and never hand-edit it.
+1. **Deliverables come in exactly the format(s) the brief names:** Word, PDF, PowerPoint, Excel, markdown, images or anything else. Nothing in this protocol replaces or adds to them. The one exception is `HUMAN_REVIEW.md`, the short review summary that every project gets.
+2. **Make them with the approved tools** listed in the machine profile under "Producing files". Never drive Office applications from a script, and never install a converter.
+   - If a requested format can't be produced with the approved tools, say so at kickoff. Agree an alternative with the human.
+   - Don't discover this late. If it happens anyway, stop and ask.
+3. **Check the real file, not a draft of it.**
+   - The Worker reads back every file it produced, for example with `_collab/tools/office_to_text.py` for Word, PowerPoint, Excel and PDF, and looks at any images.
+   - The Reviewer reviews the actual delivered files.
+4. **Markdown files the human reads** (`HUMAN_REVIEW.md`, `START_HERE.md`, and any deliverable the brief asks for in markdown):
+   - Every table uses the **product-table HTML format**. Copy the `<style>` block and the skeleton from `_collab/templates/table-style.md`, with one `<style>` block per file, directly under its `# Title`.
+   - Inside cells, write HTML (`<b>`, `<code>`), and escape `&`, `<` and `>`.
+   - `<td class="null-cell">` (yellow) is reserved for cells that need the human's attention.
+5. **Excel copy of markdown tables:** only when BRIEF.md says `Excel copy of markdown tables: yes`, and only for markdown files. Never for Word, PDF, PowerPoint or Excel deliverables.
+   - Make it with `_collab/tools/md_to_xlsx.py` (one tab per table, yellow cells kept).
+   - Regenerate it whenever the `.md` changes, and never hand-edit it.
+6. **Agent files** (everything in `_collab/`): plain markdown. Native `|` tables are fine. Keep files short; STATUS stays under 40 lines.

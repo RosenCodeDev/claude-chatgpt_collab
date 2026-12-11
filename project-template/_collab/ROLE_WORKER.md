@@ -40,9 +40,10 @@ You do the work, and you fix it when the review finds problems. You work as an *
    - If neither answer convinces you, mark it Low.
 
 ### W4 Assemble and self-check
-- Build the deliverable in `deliverables/`.
+- Build each deliverable in `deliverables/` **in exactly the format BRIEF.md names** (Word, PDF, PowerPoint, Excel, markdown…). Use the approved tools in the machine profile ("Producing files"). Keep any generator script in `_collab/worker/`, so the file can be rebuilt after review changes.
+- **Read back the real file** (protocol §9, rule 3). Check that it opens and contains what it should: `office_to_text.py` for Word, PowerPoint, Excel and PDF; look at images directly.
 - Re-check it against **every acceptance criterion** in BRIEF.md, and log the result for each one.
-- If it has tables, make the Excel companion (protocol §9).
+- Only if BRIEF.md says `Excel copy of markdown tables: yes`, make the Excel copy of each markdown deliverable that has tables (protocol §9, rule 5).
 
 ### Checkpoint
 - Log it. Write the handoff, listing what's ready, the counts, any concerns, and your Worker items (questions or proposals).

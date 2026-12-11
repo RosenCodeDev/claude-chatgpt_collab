@@ -10,8 +10,13 @@
 - <full path outside this folder, if any>: <what it is>
 
 ## Deliverables (in `deliverables/`)
-- `<file name>`: <format, rough size, purpose>
-- `HUMAN_REVIEW.md`: the review package for the human (always included)
+<!-- Exactly the formats the human asked for (Word, PDF, PowerPoint, Excel, markdown…). Check at kickoff that the approved tools can produce each one (machine profile → "Producing files"). -->
+- `<file name.docx | .pdf | .pptx | .xlsx | .md | …>`: <purpose, rough size or length, any layout or template to follow>
+- `HUMAN_REVIEW.md`: the short review summary for the human (always included)
+- Excel copy of markdown tables: no  <!-- "yes" only if the human wants one; it applies to markdown files only -->
+
+## Can the approved tools make these formats?
+<For example: "Word via python-docx in the bundled Python: yes; PDF via reportlab: yes". Or "not possible here; agreed alternative: …">.
 
 ## Acceptance criteria (each must be testable)
 1. <criterion>

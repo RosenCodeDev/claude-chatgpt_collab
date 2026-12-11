@@ -13,6 +13,15 @@
 - **Reading Office files:** `_collab/tools/office_to_text.py`, if a Python is available; otherwise <alternative>
 - **Present but not to be used:** <compilers or SDKs that exist but fall under rule 1>
 
+### Producing files
+
+| Format | How, with the approved tools | Tested |
+|---|---|---|
+| Word `.docx` | <for example, python-docx in the available Python, if importable; never install it> | <yes/no> |
+| PowerPoint `.pptx` | <…> | <…> |
+| Excel `.xlsx` | <…> | <…> |
+| PDF | <…> | <…> |
+
 ### How each AI tool wakes itself up for auto-relay
 
 - **<Tool A>:** <its built-in self-wake feature, or "none: manual mode ('Take your turn')">
