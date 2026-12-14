@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1 (2026-12-14)
+- Web research: always ask the page reader for the exact words of a passage, never a summary. Some built-in page readers condense pages with a smaller model, which can turn a quote into a paraphrase. A quote counts as evidence only if it's word for word; the citation check confirms the exact words.
+- Considered and rejected (the human's decision, 2026-12-14): routing helpers to lighter models. Codex can't yet reliably choose a model per helper, and on Claude only a narrow, low-saving version would have been safe. Every helper keeps using the model the human selected.
+
 ## 1.5.0 (2026-12-13)
 Quality first, plus token savings that don't cost quality in normal cases:
 - **Item list and script checks:** one master item list (`_collab/worker/items.csv`), or a claims list for documents. New tool `items_tool.py` checks completeness, duplicates and blank evidence over every item, merges batches, lists ids for sampling, diffs versions and finds disagreements. Ids are natural keys from the sources. Each checkpoint has its own expected subset, so a pilot isn't flagged as incomplete. Later checkpoints merge only their new batches, so earlier fixes are never overwritten. The Reviewer builds its own expected list and works out what changed itself. A change to a shared rule, source or script counts as changing every item that uses it.
