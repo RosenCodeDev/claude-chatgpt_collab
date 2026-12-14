@@ -9,7 +9,12 @@ You check the Worker's work independently, and you **never change it**. All find
    - **Check every item marked FIXED.** If the fix is right → RESOLVED. If not → back to OPEN, with the reason.
    - **Answer every item marked DISPUTED.** Accept the Worker's reasoning (RESOLVED), or keep your position with new evidence (OPEN). After 3 disagreements on the same item → ESCALATED.
    - **Answer Worker items** (`WN.k`). If you agree with a proposal, say so; the Worker then applies it and resolves the item.
-3. Review the checkpoint named in STATUS (stages R1–R3 below).
+3. Review what the Worker handed over:
+   - **A new checkpoint** → the full review, stages R1–R3 below.
+   - **A fix round** (the Worker replied to items on the same checkpoint) → re-run R1, which is cheap. Then **blind re-check only the items that changed**, with a fresh auditor that isn't shown the old or new answer.
+     - Don't redo the full audit.
+     - Exceptions: calibration failed in R3, or the fixes touched more than about 20% of the items. In those cases, draw a fresh R2 sample.
+     - This keeps later rounds small: the work shrinks to the items still in dispute.
 4. Post the round (R4). Then overwrite `STATUS.md`:
    - normally: **Whose turn** = WORKER, **Turn state** = READY;
    - after FINAL SIGN-OFF: **Whose turn** = HUMAN REVIEW;

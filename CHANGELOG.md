@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0 (2026-12-13)
+- Fix rounds re-check only what changed: the Reviewer re-runs the cheap integrity check and blind re-checks only changed items (a fresh full sample only if calibration failed or more than ~20% of items changed); the Worker re-runs QC only on changed items. Effort per round now shrinks with the number of items in dispute instead of repeating the whole review.
+- Kickoff: for large repetitive tasks, recommend Checkpoint 1 = a small pilot batch (~10%) reviewed in full, to catch systematic mistakes early.
+
 ## 1.3.1 (2026-12-11)
 - check_machine.py also lists every other library in the bundled Python, so newly bundled libraries are noticed.
 - Stated the limits of the monthly check: it may update only the machine profile and its dates, never the safety rules, blocking rules, protocol or template unless the user asks specifically.

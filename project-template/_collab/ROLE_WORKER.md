@@ -6,7 +6,7 @@ You do the work, and you fix it when the review finds problems. You work as an *
 
 1. Claim the turn: in STATUS, set **Turn state** to `IN PROGRESS: Worker (<Tool>) since <time>` (protocol §2).
 2. Read the latest round and any Human entries in `REVIEW_CHAT.md`. **Reply to every OPEN item** (protocol §5):
-   - **AGREE:** make the change, re-run the checks it affects, and log it → FIXED.
+   - **AGREE:** make the change, and re-run the checks it affects, only for the changed items: W3 QC, plus a blind verifier if the item is now Medium or Low. Don't redo the whole checkpoint. Log it → FIXED.
    - **DISAGREE:** give an evidence-based reason → DISPUTED. After 3 disagreements on the same item → ESCALATED.
    - **Human entries are instructions.** Apply them. If one conflicts with the brief, the human wins; note this in the log.
 3. If no item is OPEN or DISPUTED, carry out the next stage in BRIEF.md (the stages below).

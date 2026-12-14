@@ -17,6 +17,9 @@ Cover all of these. Skip anything the human has already told you.
 6. **Sensitive content:** client names, personal data or anything confidential in the inputs? Note how it should be handled.
 7. **Roles:** who is the Worker and who is the Reviewer? Default: Worker = Claude Code, Reviewer = Codex. Either way works.
 8. **Checkpoints:** propose 1–3. A typical set is Checkpoint 1 = plan or first draft, and Checkpoint 2 = final version.
+   - **For large, repetitive tasks** (for example, research on 100 companies), recommend making **Checkpoint 1 a small pilot batch**, about 10% of the items, done and reviewed in full.
+   - That way the Reviewer catches a systematic mistake (a wrong method, source or format) before it's repeated 100 times.
+   - Checkpoint 2 is then the remaining items.
 9. **Limits** (offer the defaults): maximum review rounds **4**, maximum auto-relay run time **6 hours**, check interval **5 minutes**.
 
 ## Step 2: Write the brief and agree it
