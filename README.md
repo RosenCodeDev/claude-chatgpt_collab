@@ -246,6 +246,11 @@ During phases 1–4 you're the bridge between the two apps, on purpose: that's w
       <td>Either app, with this folder open</td>
       <td>Installs or refreshes the global settings (see §7)</td>
     </tr>
+    <tr>
+      <td><b>Improve the tools from past projects</b></td>
+      <td>Either app, with this folder open</td>
+      <td>The agent reads the script records of your finished projects, works out whether anything they needed deserves a permanent, tested tool, and proposes it in plain words. Nothing is added without your yes and a passing self-test. It only happens when you ask.</td>
+    </tr>
     </tbody>
 </table>
 </div>
@@ -275,6 +280,10 @@ The roles are job descriptions in the files, not built into either app. The stat
 Compile or build programs · run programs they created or downloaded · install anything · download anything · do anything that looks like getting around security (bypass flags, scheduled tasks, registry changes, proxies) · let one AI app launch or control the other.
 
 **Web research is allowed on this laptop** (your decision, 2026-12-13), but only through each app's own built-in web search and page reading, without saving any files. In a collab project, it's used only when the brief says so, with exact citations. Confidential names stay out of search queries unless you allow them.
+
+**Writing small scripts is allowed, and normal.** For calculations, data work and building files, the agents write plain-text Python scripts and run them with the Python that's already on the laptop. Each script is tested on a small example with a known answer and recorded in the project. The Reviewer never checks the Worker's numbers with the Worker's own script. If a job needs a program or library that isn't on the laptop, they ask you; they never install it.
+
+**What they can't see.** Nothing on this laptop can draw a slide or a Word page as a picture, so the agents measure the layout of decks and documents by script. That catches most problems, not all: page through a finished deck or document yourself before you send it. The review summary reminds you.
 
 If something is blocked, they stop and tell you, rather than look for another route. These rules live in the global settings, so they apply to every chat on this laptop. They're also backed by blocking rules in both apps' settings.
 
@@ -323,6 +332,10 @@ If something is blocked, they stop and tell you, rather than look for another ro
     <tr>
       <td><code>install/install.py</code>, <code>install/check_machine.py</code>, <code>install/test_tools.py</code>, <code>INSTALL.md</code></td>
       <td>The installer, the read-only monthly check, the self-test of the project tools, and the instructions the agent follows</td>
+    </tr>
+    <tr>
+      <td><code>TOOL_REVIEW.md</code></td>
+      <td>How something your past projects needed becomes a permanent, tested tool. Runs only when you ask ("improve the tools from past projects").</td>
     </tr>
     <tr>
       <td><code>DESIGN_NOTES.md</code></td>

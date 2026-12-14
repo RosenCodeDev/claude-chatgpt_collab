@@ -20,7 +20,8 @@ import sys
 MASTER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~")
 LOCAL = os.environ.get("LOCALAPPDATA", "")
-LIBS = ["numpy", "pandas", "PIL", "lxml", "docx", "pptx", "openpyxl", "reportlab", "pypdf", "pdfplumber", "matplotlib"]
+LIBS = ["numpy", "pandas", "PIL", "lxml", "docx", "pptx", "openpyxl", "xlsxwriter", "reportlab", "pypdf", "pdfplumber",
+        "pdfminer", "pypdfium2", "dateutil", "sqlite3", "matplotlib", "scipy"]
 TOOLS = ["git", "unzip", "md5sum", "antiword", "pdftotext", "sed", "awk", "diff"]
 
 
@@ -133,6 +134,18 @@ def main():
             line(False, "%s: not installed" % f)
         else:
             line(m.group(1) == ver, "%s: v%s installed, master is v%s" % (f, m.group(1), ver))
+
+    print("\nTool review (TOOL_REVIEW.md: runs only when the human asks)")
+    try:
+        m = re.search(r"\*\*Last tool review:\*\*\s*(\d{4}-\d{2}-\d{2})", open(os.path.join(MASTER, "TOOL_REVIEW.md"), encoding="utf-8").read())
+        if m:
+            age = (today - datetime.date.fromisoformat(m.group(1))).days
+            line(age <= 120, "last tool review %s%s" % (m.group(1), "" if age <= 120 else
+                 " (over four months ago: mention that the human can say 'improve the tools from past projects')"))
+        else:
+            line(None, "no tool review yet: once a few projects are finished, the human can say 'improve the tools from past projects'")
+    except OSError:
+        line(None, "TOOL_REVIEW.md not found")
 
     print("\nSelf-test of the project tools (install/test_tools.py, in memory)")
     try:

@@ -12,6 +12,7 @@ This is the **master copy** of the collab system, not a project. Codex reads thi
   - `skills/new-collab-project/`: the "set up this folder" instructions;
   - the blocking rules in `global/claude-deny-rules.json` and `global/codex-rules/`.
 - **Machine part** (one file per computer): `global/machine-profiles/<name>.md` records what this particular computer allows and offers: approved Python, tools, file formats it can produce, how each AI app wakes itself, past incidents. `_TEMPLATE.md` is the blank form for a new computer.
+- **Tool review:** `TOOL_REVIEW.md`, the only route by which something past projects needed becomes a fixed tool in `project-template/_collab/tools/`. It runs only when the human asks.
 - **Installer:** `install/install.py`, which combines the general part with **one** machine profile into the global instructions of both apps. Full steps: `INSTALL.md`.
 
 ## Is the system installed on this computer? Check first, read-only
@@ -26,10 +27,11 @@ This is the **master copy** of the collab system, not a project. Codex reads thi
 - "Update my installed settings" → `INSTALL.md` A.
 - "Uninstall the collab system" → `INSTALL.md` C.
 - "Check this computer" / "do the monthly check" → `INSTALL.md` D.
+- "Improve the tools from past projects" / "look at my past projects for new tools" → `TOOL_REVIEW.md`. Only on request. The human can't judge code and won't remember past projects: you read the projects' script records, judge, propose in plain words, and build with self-test cases after a yes.
 - "Is it installed?" / "Status" → the check above. Explain it in plain words and change nothing.
 - Changes to the system itself (rules, template, tools):
   - edit the files here;
   - bump `VERSION`, and add a line to `CHANGELOG.md`;
-  - run `python -B install/test_tools.py` if a script in `project-template/_collab/tools/` changed (every line must say PASS);
+  - run `python -B install/test_tools.py` if a script in `project-template/_collab/tools/` changed (every line must say PASS). A new tool, or a new feature of one, gets its own cases there first;
   - re-run the installer if anything in `global/` or `skills/` changed;
-  - commit and push only if the human asks.
+  - when the change is finished and its checks pass, commit on `main` (message `vX.Y.Z: summary`) and push, without asking (the human's standing instruction, 2026-12-14). Ask first only for something beyond that: a force-push, rewriting history, or pushing anywhere new.

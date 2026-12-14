@@ -23,7 +23,7 @@ Every turn may run in a fresh session, possibly in a different tool. **Everythin
 | `_collab/RELAY_NOTES.md` | Auto-relay notices for the human (for example "the other app looks stuck") | **append** | **append** |
 | `_collab/worker/` | The Worker's working files and raw subagent output | **write** | read |
 | `_collab/reviewer/` | The Reviewer's evidence (audits, checks) | read | **write** |
-| `_collab/tools/` | Vetted helper scripts | read and run | read and run |
+| `_collab/tools/` | Vetted helper scripts, fixed for the whole project. Your own scripts go in your role's `scripts/` folder (protocol §14) | read and run | read and run |
 | `_collab/PROTOCOL.md`, `ROLE_*.md`, `AUTO_RELAY.md`, `KICKOFF.md`, `templates/` | The rules | read | read |
 
 ## Taking a turn (when the human says "take your turn", or auto-relay wakes you)

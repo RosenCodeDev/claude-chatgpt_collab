@@ -172,6 +172,10 @@ Both sides re-did a share of the items blind. This shows how often the original 
 
 <One line each, with the reason. "None" if there are none.>
 
+## Please look at these files yourself
+
+<One line per Word, PowerPoint or Excel deliverable. The agents can't see a finished page on this computer: the layout was measured by script (text that doesn't fit, things off the slide or overlapping, numbers too wide for their column), not seen. Say what the layout check found and what was left as it is. Ask the human to page through each file once. Leave this section out if every deliverable is markdown, CSV or text. For a PDF, say that both roles looked at a picture of every page.>
+
 ## Acceptance criteria: results
 
 <div class="product-table-scroll">

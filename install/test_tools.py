@@ -1,4 +1,4 @@
-"""test_tools.py: self-test of the five helper scripts in project-template/_collab/tools. READ-ONLY.
+"""test_tools.py: self-test of the six helper scripts in project-template/_collab/tools. READ-ONLY.
 
 Every test file (Excel, Word, PowerPoint, PDF, CSV, chat, status board) is built in memory. Nothing is written
 to disk, nothing is installed, downloaded or compiled, and there is no network. Run it with the approved
@@ -16,6 +16,7 @@ import contextlib
 import datetime
 import io
 import os
+import struct
 import sys
 import zipfile
 
@@ -149,6 +150,144 @@ def make_pdf():
     return buf.getvalue()
 
 
+def make_formulas():
+    """Formulas written by openpyxl: no result is saved with them."""
+    import openpyxl
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Calc"
+    ws["A1"], ws["A2"], ws["A3"] = 10, 20, "=SUM(A1:A2)"
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def make_formulas_saved():
+    """Formulas written by xlsxwriter with the result the script worked out, and one error value."""
+    import xlsxwriter
+    buf = io.BytesIO()
+    wb = xlsxwriter.Workbook(buf, {"in_memory": True})
+    ws = wb.add_worksheet("Calc")
+    ws.write("A1", 10)
+    ws.write("A2", 20)
+    ws.write_formula("A3", "=SUM(A1:A2)", None, 30)
+    ws.write_formula("B1", "=A1/0", None, "#DIV/0!")
+    wb.close()
+    return buf.getvalue()
+
+
+def png(size, colour):
+    from PIL import Image
+    b = io.BytesIO()
+    Image.new("RGB", size, colour).save(b, "PNG")
+    b.seek(0)
+    return b
+
+
+def make_pptx_pictures():
+    from pptx import Presentation
+    from pptx.util import Inches
+    prs = Presentation()
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    for size, colour, descr in (((300, 120), "navy", "Pasted table"), ((8, 8), "red", "dot")):
+        pic = s.shapes.add_picture(png(size, colour), Inches(1), Inches(1))
+        pic._element.nvPicPr.cNvPr.set("descr", descr)
+    buf = io.BytesIO()
+    prs.save(buf)
+    return buf.getvalue()
+
+
+def make_eml(html_only=False):
+    from email.message import EmailMessage
+    m = EmailMessage()
+    m["From"], m["To"] = "Ana <ana@example.com>", "bo@example.com"
+    m["Date"], m["Subject"] = "Sun, 15 Mar 2026 09:30:00 +0000", "Société numbers"
+    if html_only:
+        m.set_content("<html><body><p>Revenue was <b>412m</b></p><p>Second line</p></body></html>", subtype="html")
+    else:
+        m.set_content("Revenue was 412m €\n")
+        m.add_attachment(b"%PDF-1.4 not a real file", maintype="application", subtype="pdf", filename="q4.pdf")
+    return m.as_bytes()
+
+
+def make_cfb(nodes):
+    """A compound file (the container of Outlook .msg) written by hand from the published layout (MS-CFB,
+    version 3: 512-byte sectors, 64-byte mini sectors). nodes: [name, type (5 root, 1 folder, 2 stream), data,
+    indexes of the entries inside it]; nodes[0] is the root."""
+    SS, MS, CUT, END, NONE = 512, 64, 4096, 0xFFFFFFFE, 0xFFFFFFFF
+    sectors, fat, mini, minifat, starts = [], [], bytearray(), [], {}
+
+    def add_big(data):
+        n, start = max(1, -(-len(data) // SS)), len(sectors)
+        for i in range(n):
+            sectors.append(bytes(data[i * SS:(i + 1) * SS]).ljust(SS, b"\0"))
+            fat.append(start + i + 1 if i < n - 1 else END)
+        return start
+
+    for i, (name, typ, data, kids) in enumerate(nodes):
+        if typ != 2:
+            continue
+        if len(data) < CUT:                      # small streams live in the mini stream
+            n, first = max(1, -(-len(data) // MS)), len(minifat)
+            for k in range(n):
+                mini += data[k * MS:(k + 1) * MS].ljust(MS, b"\0")
+                minifat.append(first + k + 1 if k < n - 1 else END)
+            starts[i] = first
+        else:
+            starts[i] = add_big(data)
+    root_start = add_big(mini) if mini else END
+    mf = struct.pack("<%dI" % len(minifat), *minifat)
+    mf += struct.pack("<I", NONE) * ((-len(mf) // 4) % (SS // 4))
+    mf_start, n_mf = (add_big(mf), len(mf) // SS) if minifat else (END, 0)
+    right, child = {}, {}
+    for i, (name, typ, data, kids) in enumerate(nodes):
+        order = sorted(kids, key=lambda k: (len(nodes[k][0]), nodes[k][0].upper()))
+        child[i] = order[0] if order else NONE
+        for a, b in zip(order, order[1:]):
+            right[a] = b
+    d = bytearray()
+    for i, (name, typ, data, kids) in enumerate(nodes):
+        raw = name.encode("utf-16-le") + b"\0\0"
+        start, size = (root_start, len(mini)) if typ == 5 else (starts[i], len(data)) if typ == 2 else (0, 0)
+        d += struct.pack("<64sHBBIII16sIQQIQ", raw, len(raw), typ, 1, NONE, right.get(i, NONE), child[i],
+                         b"", 0, 0, 0, start, size)
+    while len(d) % SS:
+        d += struct.pack("<64sHBBIII16sIQQIQ", b"", 0, 0, 0, NONE, NONE, NONE, b"", 0, 0, 0, 0, 0)
+    dir_start = add_big(d)
+    n_fat = 1
+    while n_fat * (SS // 4) < len(sectors) + n_fat:
+        n_fat += 1
+    fat_start = len(sectors)
+    table = fat + [0xFFFFFFFD] * n_fat
+    table += [NONE] * (n_fat * (SS // 4) - len(table))
+    fat_bytes = struct.pack("<%dI" % len(table), *table)
+    head = struct.pack("<8s16sHHHHH6sIIIIIIIII", b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1", b"", 0x3E, 3, 0xFFFE, 9, 6, b"",
+                       0, n_fat, dir_start, 0, CUT, mf_start, n_mf, END, 0)
+    difat = [fat_start + i for i in range(n_fat)] + [NONE] * (109 - n_fat)
+    return head + struct.pack("<109I", *difat) + b"".join(sectors) + fat_bytes
+
+
+def make_msg(body, wide=True, attachment=None):
+    """A small Outlook .msg: subject, sender, recipients, time sent, body and (optionally) one attachment name."""
+    enc, suffix = ("utf-16-le", "001F") if wide else ("cp1252", "001E")
+    ticks = int((datetime.datetime(2026, 3, 15, 9, 30) - datetime.datetime(1601, 1, 1)).total_seconds()) * 10000000
+    nodes = [["Root Entry", 5, b"", []]]
+
+    def add(parent, name, typ, data=b""):
+        nodes.append([name, typ, data, []])
+        nodes[parent][3].append(len(nodes) - 1)
+        return len(nodes) - 1
+
+    add(0, "__properties_version1.0", 2, b"\0" * 32 + struct.pack("<HHIQ", 0x0040, 0x0039, 6, ticks))
+    for pid, text in (("0037", "Q4 numbers – Société"), ("0C1A", "Ana Ruiz"), ("5D01", "ana@example.com"),
+                      ("0E04", "Bo Chen; Cy Diaz"), ("1000", body)):
+        add(0, "__substg1.0_%s%s" % (pid, suffix), 2, text.encode(enc))
+    if attachment:
+        folder = add(0, "__attach_version1.0_#00000000", 1)
+        add(folder, "__substg1.0_3707%s" % suffix, 2, attachment.encode(enc))
+    return make_cfb(nodes)
+
+
 def test_reader(o):
     try:
         x = make_xlsx()
@@ -225,6 +364,82 @@ def test_reader(o):
     o.NOTES["not_read"], o.NOTES["partial"] = [], []
     o.read_file("x.xlsb", ".xlsb")
     case("reader: an unsupported format (.xlsb) is named as NOT READ", bool(o.NOTES["not_read"]), o.NOTES)
+
+    # ---- formulas and error values
+    o.FULL = True
+    try:
+        t = read(o, make_formulas(), ".xlsx")
+    except ImportError as e:
+        skip("reader/Excel: formulas without a saved result", "library missing: %s" % e.name)
+    else:
+        case("reader/Excel: a formula without a saved result raises a PARTIAL line",
+             has(t, "!!! PARTIAL", "1 formula cell(s) have no saved result") and "SUM(A1:A2)" in t, t)
+    try:
+        t = read(o, make_formulas_saved(), ".xlsx")
+    except ImportError as e:
+        skip("reader/Excel: formula results saved by a script; error values", "library missing: %s" % e.name)
+    else:
+        case("reader/Excel: results saved by the script that built the workbook are flagged as not calculated by Excel",
+             has(t, "!!! PARTIAL", "saved by the script that built this workbook", "-> 30"), t)
+        case("reader/Excel: an error value is named with its cell", "hold an error value: Calc!B1 #DIV/0!" in t, t)
+    o.FULL = False
+
+    # ---- pictures (--pictures): nothing is written here, the saving step is replaced by a recorder
+    try:
+        deck = make_pptx_pictures()
+    except ImportError as e:
+        skip("reader: picture cases", "library missing: %s" % e.name)
+    else:
+        saved, keep = [], o.save_image
+        o.save_image = lambda img, label: (saved.append((label, img.size)),
+                                           o.PICS["saved"].append("%s.%s.png" % (o.PICS["name"], label)))
+        o.PICS.update(dir="pictures", pages=None, name="deck.pptx", saved=[], failed=[], small=0)
+        try:
+            t = read(o, deck, ".pptx")
+        finally:
+            o.save_image = keep
+        state = (saved, o.PICS["small"], o.PICS["failed"])
+        case("reader/pictures: a picture is handed over for saving, a tiny one (8x8) is only counted",
+             len(saved) == 1 and saved[0][1] == (300, 120) and o.PICS["small"] == 1 and not o.PICS["failed"], state)
+        case("reader/pictures: the saved file is named after the document and the picture",
+             len(o.PICS["saved"]) == 1 and o.PICS["saved"][0].startswith("deck.pptx.image") and o.PICS["saved"][0].endswith(".png")
+             and not o.PICS["saved"][0].endswith(".png.png"), o.PICS["saved"])
+        case("reader/pictures: the text names each picture's file and its description",
+             "[picture image" in t and "Pasted table]" in t, t)
+        o.PICS.update(dir=None, pages=None, name="", saved=[], failed=[], small=0)
+        t = read(o, deck, ".pptx")
+        case("reader/pictures: without --pictures, pictures are still named as NOT READ", has(t, "!!! NOT READ", "picture(s)"), t)
+    case("reader/pictures: --pages accepts a list, a range and 'all'",
+         o.parse_pages("1-3, 7") == [1, 2, 3, 7] and o.parse_pages("ALL") == "all", o.parse_pages("1-3, 7"))
+
+    # ---- emails
+    def fresh():
+        o.NOTES["not_read"], o.NOTES["partial"] = [], []
+
+    fresh()
+    t = o.eml_bytes(make_eml())
+    case("reader/email: an .eml shows sender, date, subject and body",
+         has(t, "From: Ana <ana@example.com>", "Date: Sun, 15 Mar 2026", "Subject: Société numbers", "Revenue was 412m €"), t)
+    case("reader/email: .eml attachments are named as NOT READ", any("q4.pdf" in x for x in o.NOTES["not_read"]), o.NOTES)
+    fresh()
+    t = o.eml_bytes(make_eml(html_only=True))
+    case("reader/email: an HTML-only email is read as text, with a note",
+         has(t, "Revenue was 412m", "Second line", "only an HTML body") and "<p>" not in t, t)
+    fresh()
+    t = o.msg_bytes(make_msg("Hello Bo,\nrevenue was 412m.\n", True, "deck.pptx")) or ""
+    case("reader/email: an Outlook .msg shows sender, recipients, date, subject and body",
+         has(t, "From: Ana Ruiz <ana@example.com>", "To: Bo Chen; Cy Diaz", "Date: 2026-03-15 09:30 UTC",
+             "Subject: Q4 numbers – Société", "revenue was 412m."), t)
+    case("reader/email: .msg attachments are named as NOT READ", any("deck.pptx" in x for x in o.NOTES["not_read"]), o.NOTES)
+    case("reader/email: the .msg text says how far this reader was tested", "tested on files made for the test" in t, t)
+    fresh()
+    long_body = "\n".join("Line %d of a long message." % i for i in range(400))
+    t = o.msg_bytes(make_msg(long_body, False)) or ""
+    case("reader/email: a long .msg body and Windows-encoded text are read in full",
+         has(t, "Line 0 of a long message.", "Line 399 of a long message.", "Société") and t.count("of a long message.") == 400, t[-300:])
+    case("reader/email: a file that is not an Outlook message is not passed off as one",
+         o.msg_bytes(b"not a compound file " * 40) is None)
+    fresh()
 
 
 # ================================================================ the item-list checker
@@ -329,6 +544,27 @@ def test_items(it):
     files["new.csv"] = "id,result,changed_in_round\r\nA,1,2\r\nB,9,2\r\nD,4,2\r\n"
     code, out = call(it.main, ["diff", "old.csv", "new.csv"])
     case("items/diff: added, removed and changed items", code == 0 and has(out, "ADDED   D", "REMOVED C", "CHANGED B: result") and "CHANGED A" not in out, out)
+
+    files["report.md"] = ("## 2.1 Market\n\nIn 2025 the market reached €412m, up 12.5% (see https://example.com/2031/77, read 2026-03-15).\n\n"
+                          "1. Margin fell −5%.\n\n| Sites | Share |\n|---|---|\n| 1,250 | 33% |\n\nUnsourced: 777 staff.\n")
+    files["claims.csv"] = ("id,claim,location,source,quote,confidence\r\n"
+                           "c1,The market reached 412m,p1,ar.pdf p.31,revenues of 412 million,High\r\n"
+                           "c2,Up 12.5%; margin down 5%,p1,ar.pdf,12.5 per cent,High\r\n"
+                           "c3,1250 sites and a 33% share,p1,x,\"1,250 sites, 33%\",High\r\n"
+                           "c4,An old row about 9999 units,p9,x,\"9,999\",Low\r\n")
+    code, out = call(it.main, ["numbers", "report.md", "claims.csv", "--out", "missing.csv"])
+    case("items/numbers: a number with no row in the list is reported",
+         code == 1 and has(out, "NOT IN THE LIST 777", "1 NOT in the list") and out.count("NOT IN THE LIST") == 1
+         and "777" in files.get("missing.csv", ""), out)
+    case("items/numbers: a row whose number is not in the deliverable is noted", "c4" in out and "out of date" in out, out)
+    files["report2.md"] = files["report.md"].replace("Unsourced: 777 staff.\n", "")
+    code, out = call(it.main, ["numbers", "report2.md", "claims.csv"])
+    case("items/numbers: years, dates, link addresses and section numbers are not counted; 1,250 = 1250; -5% = 5%",
+         code == 0 and "OK: every counted number" in out, out)
+    code, out = call(it.main, ["numbers", "report2.md", "claims.csv", "--years"])
+    case("items/numbers: --years also counts years", code == 1 and "NOT IN THE LIST 2025" in out, out)
+    code, out = call(it.main, ["numbers", "report2.md", "claims.csv", "--columns", "nope"])
+    case("items/numbers: a mistyped column name is an error", code == 1 and "ERROR" in out and "Traceback" not in out, out)
 
 
 # ================================================================ the open-items lister
@@ -494,6 +730,134 @@ def test_md_to_xlsx(mx):
          (ws["A3"].value, ws["C3"].value, [str(r) for r in ws.merged_cells.ranges]))
 
 
+# ================================================================ the layout check
+def make_layout_deck():
+    from pptx import Presentation
+    from pptx.enum.shapes import MSO_SHAPE
+    from pptx.util import Inches, Pt
+    prs = Presentation()
+    s = prs.slides.add_slide(prs.slide_layouts[5])                      # slide 1: nothing wrong
+    s.shapes.title.text = "A clean slide"
+    tb = s.shapes.add_textbox(Inches(1), Inches(2), Inches(6), Inches(1))
+    tb.text_frame.word_wrap = True
+    tb.text_frame.text = "Short text that fits."
+    box = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(5), Inches(4), Inches(4), Inches(2))
+    box.text_frame.text = ""
+    s.shapes.add_textbox(Inches(5.2), Inches(4.2), Inches(3), Inches(0.5)).text_frame.text = "Label on a box"
+    s = prs.slides.add_slide(prs.slide_layouts[1])                      # slide 2: box too small, text off the slide
+    s.shapes.title.text = "Overflow"                                    # (its content placeholder stays empty)
+    r = s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.5), Inches(4), Inches(3), Inches(1))
+    r.text_frame.word_wrap = True
+    r.text_frame.text = "This is far too much text for such a small box. " * 6
+    tb = s.shapes.add_textbox(Inches(6), Inches(6), Inches(1), Inches(0.4))
+    tb.text_frame.text = "An unwrapped line that keeps going well past the right-hand edge of the slide for sure"
+    s = prs.slides.add_slide(prs.slide_layouts[6])                      # slide 3: overlap, leftover text, table, picture
+    for top in (0.3, 0.5):
+        tb = s.shapes.add_textbox(Inches(1), Inches(top), Inches(5), Inches(1))
+        tb.text_frame.word_wrap = True
+        tb.text_frame.text = "Two boxes of text placed almost on top of each other, which nobody could read."
+    tb = s.shapes.add_textbox(Inches(6.5), Inches(0.3), Inches(3), Inches(0.5))
+    tb.text_frame.word_wrap = True
+    tb.text_frame.text = "Source: TBD"
+    tb.text_frame.paragraphs[0].runs[0].font.size = Pt(7)
+    t = s.shapes.add_table(8, 3, Inches(0.5), Inches(3.2), Inches(5), Inches(3.5)).table
+    for r_ in range(8):
+        for c in range(3):
+            t.cell(r_, c).text = "A fairly long cell text that wraps over several lines in a narrow column"
+    s.shapes.add_picture(png((400, 200), "navy"), Inches(7), Inches(4), Inches(2), Inches(2))
+    buf = io.BytesIO()
+    prs.save(buf)
+    return buf.getvalue()
+
+
+def make_layout_docx(clean=False):
+    import docx
+    from docx.shared import Inches
+    d = docx.Document()
+    d.add_heading("Report", 1)
+    d.add_paragraph("Revenue grew in every region.")
+    if not clean:
+        d.add_heading("Deep", 3)
+        d.add_heading("", 2)
+        d.add_paragraph("Revenue is XXX. See Error! Reference source not found. for details.")
+        t = d.add_table(rows=1, cols=12)
+        t.autofit = False
+        for cell in t.rows[0].cells:
+            cell.width = Inches(1)
+        d.add_picture(png((900, 300), "green"), width=Inches(8))
+    buf = io.BytesIO()
+    d.save(buf)
+    return buf.getvalue()
+
+
+def make_layout_xlsx():
+    import openpyxl
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Data"
+    ws["A1"], ws["B1"] = "A long text label that will be cut off by its neighbour", "next"
+    ws["A2"] = 1234567890123
+    ws["A2"].number_format = "#,##0.00"
+    ws["B2"], ws["C2"], ws["D2"] = datetime.date(2026, 3, 15), "=A2*2", 12
+    wb.create_sheet("Empty")
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def test_layout(lc):
+    def run(data, kind, name):
+        r = lc.check(io.BytesIO(data), kind, name)
+        text = "\n".join(r.lines)
+        if SHOW:
+            print("----- %s\n%s\n-----" % (name, text))
+        return r, text
+
+    try:
+        deck = make_layout_deck()
+    except ImportError as e:
+        skip("layout: PowerPoint cases", "library missing: %s" % e.name)
+    else:
+        r, t = run(deck, "pptx", "deck.pptx")
+        case("layout/PowerPoint: the file is read and a slide with nothing wrong gives no finding",
+             not r.failed and "nothing found on slide(s): 1" in t, t)
+        case("layout/PowerPoint: text too long for a filled box is a PROBLEM", "PROBLEM  text probably does not fit in its box" in t, t)
+        case("layout/PowerPoint: text running off the slide is a PROBLEM", "PROBLEM  text probably runs off the right of the slide" in t, t)
+        case("layout/PowerPoint: an empty placeholder is a PROBLEM", "PROBLEM  empty placeholder" in t, t)
+        case("layout/PowerPoint: overlapping text is a PROBLEM", "probably overlap" in t and "Two boxes" in t, t)
+        case("layout/PowerPoint: a label sitting on a box is not reported", "Label on a box" not in t, t)
+        case("layout/PowerPoint: leftover text (TBD) is a PROBLEM", 'PROBLEM  leftover text "TBD"' in t, t)
+        case("layout/PowerPoint: a table whose rows grow past the slide is a PROBLEM", "probably runs off the bottom of the slide" in t, t)
+        case("layout/PowerPoint: very small text and a stretched picture are CHECK lines",
+             has(t, "CHECK    text smaller than 10 pt: 7 pt", "CHECK    picture 'Picture") and "squashed sideways" in t, t)
+        case("layout: the result line counts PROBLEM and CHECK", r.problems >= 6 and r.checks >= 2 and "PROBLEM" in r.result(), r.result())
+    try:
+        r, t = run(make_layout_docx(), "docx", "report.docx")
+    except ImportError as e:
+        skip("layout: Word cases", "library missing: %s" % e.name)
+    else:
+        case("layout/Word: a table and a picture wider than the text area are PROBLEMs",
+             has(t, "PROBLEM  table 1", "PROBLEM  picture") and t.count("but the text area is") == 2, t)
+        case("layout/Word: an empty heading, a broken cross-reference and leftover text are PROBLEMs",
+             has(t, "PROBLEM  empty heading", "PROBLEM  broken cross-reference", 'PROBLEM  leftover text "XXX"'), t)
+        case("layout/Word: a skipped heading level is a CHECK", "CHECK    heading level jumps from 1 to 3" in t, t)
+        r, t = run(make_layout_docx(clean=True), "docx", "clean.docx")
+        case("layout/Word: a clean document gives no finding", r.problems == 0 and r.checks == 0 and not r.failed, t)
+    try:
+        r, t = run(make_layout_xlsx(), "xlsx", "book.xlsx")
+    except ImportError as e:
+        skip("layout: Excel cases", "library missing: %s" % e.name)
+    else:
+        case("layout/Excel: a formula without a saved result is a PROBLEM", "1 formula(s) have no saved result (C2)" in t, t)
+        case("layout/Excel: a number and a date too wide for their column are a PROBLEM",
+             has(t, "will show as #####", "A2 (needs", "B2 (needs"), t)
+        case("layout/Excel: cut-off text and an empty sheet are CHECK lines", has(t, "cut off by the cell to their right (A1)", "the sheet is empty"), t)
+    r, t = run(b"this is not a deck", "pptx", "broken.pptx")
+    case("layout: a file that cannot be opened is NOT CHECKED, never 'no problems'", r.failed and "NOT CHECKED" in r.result(), r.result())
+    code, out = call(lc.main, ["no-such-file.pptx"])
+    case("layout: a missing file gives exit code 2", code == 2 and "NOT FOUND" in out, out)
+
+
 def main(argv=None):
     global SHOW
     here = os.path.dirname(os.path.abspath(__file__))
@@ -511,7 +875,7 @@ def main(argv=None):
     sys.path.insert(0, tools)
     print("testing the tools in %s (in memory; nothing is written)" % tools)
     for name, test in (("office_to_text", test_reader), ("items_tool", test_items), ("open_items", test_open_items),
-                       ("status_tool", test_status), ("md_to_xlsx", test_md_to_xlsx)):
+                       ("status_tool", test_status), ("md_to_xlsx", test_md_to_xlsx), ("layout_check", test_layout)):
         try:
             mod = __import__(name)
         except ImportError as e:

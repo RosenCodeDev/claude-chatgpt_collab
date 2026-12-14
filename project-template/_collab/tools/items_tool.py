@@ -27,6 +27,13 @@ and -B:
         checked or a checked id is not in the answers.
         Text is compared ignoring case and extra spaces; numbers are compared as numbers (1,000 = 1000, and
         the signs $ and % are ignored, so 12% = 12).
+  python -B items_tool.py numbers deliverable claims.csv [--columns claim,quote] [--years] [--small] [--out f.csv]
+        Number tracing for a report, memo or deck: finds every number in the deliverable (a Word, PowerPoint,
+        Excel or PDF file read with office_to_text.py, or a .md/.txt file) and lists each one that is in no row
+        of the list (NOT IN THE LIST). Default columns: every column except id, confidence, location, source
+        and changed_in_round. Years (1900-2100) and the single digits 0-9 are left out unless you add --years
+        or --small. Dates, times, link addresses and section numbers are never counted. Signs are ignored
+        (-5% = 5%). Exit code 1 if a number is not in the list.
 
 The CSV must have a column "id". "check" also needs a column "confidence". Other columns are whatever the
 brief needs (for example: item, result, evidence, source, changed_in_round). Write CSV files with Python's csv
@@ -369,6 +376,128 @@ def cmd_diff(a):
     return 0
 
 
+# ---------------------------------------------------------------- numbers
+NUMBER = re.compile(r"(?<![A-Za-z0-9_.,])(\d+(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?)(?![.,]?\d)(\s?%)?")
+STRUCT = re.compile(r"^(###|---|===|!!!|L\d+ = |\[/?chart|\s*series \")")
+SKIP_COLS = ("id", "confidence", "location", "source", "changed_in_round")
+
+
+def clean_line(line):
+    """Remove what is not a number of the text itself: reader marks, link addresses, dates, times, numbering."""
+    line = re.sub(r"https?://\S+|www\.\S+|<L\d+>|<[^<>\s]+@[^<>\s]+>", " ", line)
+    line = re.sub(r"\S+ \[(?:date|time) [^\]]*\]", " ", line)                 # 46096 [date 2026-03-15]
+    line = re.sub(r"\S+ \[(-?[\d.]+%)\]", r" \1 ", line)                      # 0.125 [12.5%] -> 12.5%
+    line = re.sub(r"\[format: [^\]]*\]|\[picture[^\]]*\]|\[fn \d+\]", " ", line)
+    line = re.sub(r"^R\d+(?: \(hidden\))?: ", " ", line)
+    line = re.sub(r"(^| \| | )[A-Z]{1,3}==?", " ", line)                        # cell references: A=, AB==
+    line = re.sub(r"\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}[/.]\d{1,2}[/.]\d{2,4}\b|\b\d{1,2}:\d{2}(?::\d{2})?\b", " ", line)
+    line = re.sub(r"^\s*(?:\[H\d\]|#{1,6})\s+\d{1,3}(?:\.\d{1,3})*\.?(?=\s)", " ", line)   # a heading's section number: 2.3
+    line = re.sub(r"^\s*(?:[-*>#|]\s*)*\(?\d{1,3}[.)](?=\s)", " ", line)        # "1." or "2)" at the start of a line
+    return line
+
+
+def numbers_in(text, small=True, years=True):
+    """Every number in a text: (value, as written, line number, place, the text around it). Also returns how many
+    digit groups could not be read as a number (for example 1.234,56)."""
+    text = re.sub(r"(?is)<style\b.*?</style>|<script\b.*?</script>", " ", text)
+    found, odd, place = [], 0, ""
+    for n, raw in enumerate(text.splitlines(), start=1):
+        if STRUCT.match(raw):
+            if raw.startswith("==="):
+                place = raw.strip("= ").split("(")[0].strip()
+            continue
+        line = clean_line(re.sub(r"<[^<>]{1,200}>", " ", raw)).translate(TRANS)
+        spans = []
+        for m in NUMBER.finditer(line):
+            tok = m.group(1)
+            spans.append(m.span(1))
+            if "," in tok and not re.fullmatch(r"\d+(?:,\d{3})+(?:\.\d+)?", tok):
+                tok = tok.replace(",", ".")          # a decimal comma: 12,5
+            val = abs(float(tok.replace(",", "")))
+            plain = re.fullmatch(r"\d+", m.group(1)) and not m.group(2)
+            if plain and val < 10 and not small:
+                continue
+            if plain and 1900 <= val <= 2100 and not years:
+                continue
+            a, b = max(0, m.start() - 35), min(len(line), m.end() + 35)
+            found.append((val, m.group(0).strip(), n, place, re.sub(r"\s+", " ", line[a:b]).strip()))
+        for m in re.finditer(r"(?<![A-Za-z0-9_])\d+", line):
+            if not any(a <= m.start() < b for a, b in spans):
+                odd += 1
+    return found, odd
+
+
+def deliverable_text(path):
+    ext = os.path.splitext(path)[1].lower()
+    if ext in (".md", ".txt", ".csv", ".htm", ".html", ""):
+        return read_text(path)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    try:
+        import office_to_text
+    except ImportError as e:
+        die("cannot read %s: office_to_text.py must be in the same folder as this tool (%s)" % (path, e))
+    if not os.path.isfile(path):
+        die("cannot open %s" % path)
+    office_to_text.FULL = True
+    return office_to_text.extract(path)
+
+
+def cmd_numbers(a):
+    t = Table(a.list)
+    if a.columns:
+        cols = [c.strip() for c in a.columns.split(",") if c.strip()]
+        gone = [c for c in cols if c not in t.cols]
+        if gone:
+            die("column %s is not in %s (its columns: %s)" % (", ".join("'%s'" % g for g in gone), a.list, ", ".join(t.cols)))
+    else:
+        cols = [c for c in t.cols if c not in SKIP_COLS]
+    listed = set()
+    for row in t.rows:
+        vals, _ = numbers_in("\n".join(row.get(c) or "" for c in cols))
+        listed.update(v for v, *_ in vals)
+    text = deliverable_text(a.deliverable)
+    for line in text.splitlines():
+        if line.startswith("!!!"):
+            warn("the reader says about %s: %s" % (a.deliverable, line[:300]))
+    found, odd = numbers_in(text, small=a.small, years=a.years)
+    distinct, missing = {}, []
+    for val, shown, n, place, around in found:
+        distinct.setdefault(val, shown)
+        if val not in listed:
+            missing.append({"number": shown, "place": place, "line": n, "text": around})
+    for m in missing:
+        print("NOT IN THE LIST %s%s: \"%s\"" % (m["number"], " (%s)" % m["place"] if m["place"] else "", m["text"]))
+    gone = sorted({v for v in distinct if v not in listed})
+    print("numbers in %s: %d distinct · %d in the list (columns: %s) · %d NOT in the list (%d place(s))"
+          % (a.deliverable, len(distinct), len(distinct) - len(gone), ", ".join(cols), len(gone), len(missing)))
+    left = "years 1900-2100" if not a.years else ""
+    left += (" and " if left and not a.small else "") + ("single digits 0-9" if not a.small else "")
+    if left:
+        print("not counted: %s (add %s to include them); dates, times, link addresses and section numbers never are"
+              % (left, " ".join(x for x, off in (("--years", a.years), ("--small", a.small)) if not off)))
+    if odd:
+        print("note: %d group(s) of digits could not be read as a number (for example 1.234,56 or 3-5): check those by eye" % odd)
+    if "claim" in t.cols:
+        there = {v for v, *_ in numbers_in(text)[0]}
+        stale = []
+        for row in t.rows:
+            vals, _ = numbers_in(row.get("claim") or "", small=False, years=False)
+            if any(v not in there for v, *_ in vals):
+                stale.append((row.get("id") or "").strip())
+        if stale:
+            print("note: %d row(s) of the list state a number that is not in the deliverable (a row may be out of date): %s%s"
+                  % (len(stale), ", ".join(stale[:15]), " ..." if len(stale) > 15 else ""))
+    if a.out:
+        write_text(a.out, to_csv(["number", "place", "line", "text"], missing))
+        print("numbers that are not in the list written to %s" % a.out)
+    if missing:
+        print("PROBLEMS: %d number(s) in the deliverable have no row in the list. Add the row with its source, or correct the deliverable."
+              % len(gone))
+        return 1
+    print("OK: every counted number in the deliverable is in the list")
+    return 0
+
+
 # ---------------------------------------------------------------- compare
 def cmd_compare(a):
     ans = Table(a.answers)
@@ -472,11 +601,13 @@ def main(argv=None):
     p = sub.add_parser("compare"); p.add_argument("answers"); p.add_argument("checks", nargs="+")
     p.add_argument("--fields", required=True); p.add_argument("--out"); p.add_argument("--expected")
     p.add_argument("--referee-out"); p.add_argument("--seed", type=int)
+    p = sub.add_parser("numbers"); p.add_argument("deliverable"); p.add_argument("list"); p.add_argument("--columns")
+    p.add_argument("--years", action="store_true"); p.add_argument("--small", action="store_true"); p.add_argument("--out")
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     return {"check": cmd_check, "merge": cmd_merge, "list": cmd_list, "sample": cmd_sample,
-            "diff": cmd_diff, "compare": cmd_compare}[a.cmd](a)
+            "diff": cmd_diff, "compare": cmd_compare, "numbers": cmd_numbers}[a.cmd](a)
 
 
 if __name__ == "__main__":

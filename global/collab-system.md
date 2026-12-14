@@ -16,6 +16,7 @@ The user runs projects where two AI tools work as a team. One is the **Worker** 
 | "Status" / "where are we?" | Read `_collab/STATUS.md` and explain it in plain words. Change nothing. |
 | "Help" / "what can I say?" | List these commands in plain words, with one line each. |
 | "Install this system on this computer" / "update my installed settings" / "uninstall the collab system" | Follow `{{MASTER_FOLDER}}/INSTALL.md`. |
+| "Improve the tools from past projects" / "look at my past projects for new tools" | Follow `{{MASTER_FOLDER}}/TOOL_REVIEW.md`. Only when the user asks: never on your own, and never inside a running project. You judge the scripts and test the result; the user only answers plain-language questions. |
 | "Check this computer" / "do the monthly check" | Follow `{{MASTER_FOLDER}}/INSTALL.md` section D (read-only check, then update the profile only with the user's yes). |
 
 **Don't start auto-relay** until `_collab/STATUS.md` shows "Brief approved by human" with a date.

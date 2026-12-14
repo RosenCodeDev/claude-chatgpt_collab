@@ -1,0 +1,6 @@
+# Scripts written by the Worker in this project
+
+One line per script (PROTOCOL §14). Written for agents: a later tool review in the master folder reads it. The human is never asked to read or judge a script.
+
+| Script (in `scripts/`) | What it does | Which results depend on it | How it was tested, and the result |
+|---|---|---|---|

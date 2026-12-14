@@ -1,6 +1,6 @@
 # Design notes: why it's built this way
 
-For the human and for future agents changing the system. First written for version 1.0.0 (2026-12-10); last updated for 1.6.0 (2026-12-14).
+For the human and for future agents changing the system. First written for version 1.0.0 (2026-12-10); last updated for 1.7.0 (2026-12-14).
 
 ## The problem
 
@@ -80,6 +80,32 @@ Both apps, and every producer, verifier, auditor and referee, read sources and c
 
 **Not changed, on purpose:** the auto-relay design, the intervals, the sampling percentages and the size of the rule files. The review found no real gain there. Old `.xls` files still show dates and percentages as stored numbers (the reader says so), and Word's automatic clause numbers are marked `[#]`, not reconstructed: neither can be made reliable with the approved tools.
 
+## Fixed tools and scripts written on the spot (1.7.0), and why
+
+**The question:** should everything be a pre-made tool, or should the agents write what they need? Neither alone. Pre-made tools give the same result every time, but can't cover every task. Scripts written on the spot can do anything the laptop allows, but nobody has tested them.
+
+**The split:**
+- **Fixed, tested tools** for what *both* roles lean on: reading sources, comparing answers, drawing samples, the status board, measuring layout, tracing numbers. A blind spot there defeats the blind checks, so these are written once, carefully, with a self-test.
+- **Scripts written during the project** for the task itself: calculations, data cleaning, building the deliverable. Protocol §14 sets the guardrails.
+
+| Rule | Problem it solves |
+|---|---|
+| Writing a plain-text script with what's already on the computer is stated as allowed (core rules, protocol §14); needing anything else means asking | The rules said what's forbidden and left the allowed route implied. An agent that isn't sure may refuse a job it could do, or reach for a workaround. Both incidents on this laptop started with "the approved tools can't do this". |
+| Each script is tested on a case with a known answer and recorded in one line (`SCRIPTS.md`) | A calculation script is believed like a calculator. Without a test, nobody knows whether it's right; without a record, the Reviewer doesn't know results depend on it. |
+| The Reviewer never runs or copies the Worker's script; it recalculates its own way | Checking a number with the script that produced it proves nothing: the same mistake passes twice. |
+| `layout_check.py` measures decks, documents and workbooks, and the human is told to page through them | Nothing on this laptop can draw an Office file as a picture, so neither AI can see a finished slide. Text that overflows its box was invisible to both sides. The tool estimates, so the review summary says plainly that a person must still look. |
+| The reader saves pictures and scanned pages as images (`--pictures`) | "Pictures: NOT READ" was honest but a dead end. Both apps can look at an image, so a pasted table or a scan can now be checked by looking. Each side looks for itself. |
+| The reader names formulas without a saved result, results saved by a script, and error values | A formula written by a script has no result until Excel opens the file: the reader showed an empty value and nobody was warned. `xlsxwriter` saves `0` for an uncalculated formula, which looks like a real number. |
+| `items_tool.py numbers` lists every number in a report that has no row in the claims list | "Find claims without a row" depended on a checker reading carefully. Numbers are what a consulting report is judged on, and a script can find every one. |
+| Emails (`.eml`, `.msg`) are read; attachments are named, not read | Client material often arrives as saved emails. They were read by a rough text scan. |
+
+**How a good script becomes a fixed tool, and why there's no examples folder.** A script written in a project is lost when the project ends. Three routes were weighed:
+- *Ask the human at the end of each project whether to keep it.* Rejected: most users can't read code, and with many projects nobody remembers which script was good. The system must not rest on a judgment the human can't make.
+- *An "examples" folder that agents may look at but not rely on.* Rejected: an untested example that agents are told not to trust is either ignored (dead weight) or copied (an untested script spreading between projects, possibly with a client's details in it). Agents can already write a script on the spot; examples add little.
+- *A tool review on request (`TOOL_REVIEW.md`).* Chosen. Each project leaves a one-line record per script. When the human asks, an agent reads the records of finished projects, looks for a need that came up twice or that both roles lean on, and proposes a tool in plain words. On a yes it writes the tool fresh (nothing copied, nothing from a client), with cases in the self-test. The agent judges the code and the test is the gate; the human only says yes or no to a plain description.
+
+**Not changed, on purpose:** no library or program is installed to close a gap (no LibreOffice for drawing slides, no OCR, no scipy). Those gaps are written in the machine profile under "What this laptop can't do", so an agent says so instead of looking for a way round.
+
 ## Options rejected, and why
 
 | Option | Why not |
@@ -89,6 +115,9 @@ Both apps, and every producer, verifier, auditor and referee, read sources and c
 | Codex's `notify` hook used to trigger Claude | Same as one app launching the other. |
 | Third-party multi-model tools (Roo Code, Cline, OpenRouter, LiteLLM) | They need API keys outside the company's enterprise accounts and route data through third parties. That's a data-governance problem as well as a security one. |
 | Both AIs inside one app (a ChatGPT extension in VS Code) | It needs an install, and even then the two chat panels can't trigger each other. It doesn't solve the bottleneck. |
+| A shared "examples" folder of scripts from past projects | Untested and possibly carrying client details; agents told not to trust it would ignore it or copy it. Replaced by the tool review on request (see the 1.7.0 section). |
+| Asking the human, at the end of each project, whether a script should become a tool | Most users can't judge code and won't remember earlier projects. Agents judge; the self-test is the gate. |
+| Installing a slide renderer (LibreOffice), OCR or statistics packages | Installing is banned by the safety rules, and the package sites are blocked. The gaps are written down and worked around honestly: the layout is measured, pictures are looked at, the human is told. |
 | Everything in global settings, no per-project files | Each project needs its own status board, chat and log. Those are how the two tools talk to each other. |
 
 ## Confirmed in the first pilot (2026-12-10/11; Worker = Claude Code in VS Code, Reviewer = Codex)
@@ -100,5 +129,7 @@ Both apps, and every producer, verifier, auditor and referee, read sources and c
 
 - That the session loop also works in the Code tab of the Claude desktop app. The pilot ran before that app was approved. Until it's confirmed, use VS Code for auto-relay.
 - That Codex loads `~/.codex/rules/collab-safety.rules`, and that its syntax is accepted. If Codex reports a rules error, delete that file; the written rules still apply.
+- How well the layout check's estimates match real decks: it was tested on decks built for the test, not yet on a client deck. Expect some false alarms and some misses, which is why the human still looks.
+- The Outlook `.msg` reader on real saved mail: it was tested only on message files built for the test from the published format.
 - Whether each app's subagents can save their own files (protocol §3). If they can't, the lead saves their output word for word, as before.
 - Whether Codex's built-in web search is switched on in its settings. If it isn't, Codex says so; it must not use the command line instead.

@@ -1,6 +1,6 @@
 ## Machine profile: locked-down Windows work laptop
 
-- **Last checked:** 2026-12-11 · **Next check due:** 2027-01-11. This is checked every month (section 4 above; how: master folder `INSTALL.md` section D).
+- **Last checked:** 2026-12-14 · **Next check due:** 2027-01-14. This is checked every month (section 4 above; how: master folder `INSTALL.md` section D).
 
 - **Computer:** Windows 11 Enterprise company laptop, monitored by company security tools (endpoint detection, plus a Security Operations Centre that reviews alerts).
 - **AI tools allowed here:**
@@ -20,12 +20,15 @@
   - If the Codex app is ever uninstalled, this Python goes with it. Then stop and ask the user; never install a replacement.
   - Git Bash: `~/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe -B script.py`
   - PowerShell: `& "$env:USERPROFILE\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe" -B script.py`
-  - Python 3.12 with the standard library plus (checked 2026-12-10): **numpy, pandas, Pillow, lxml, python-docx, python-pptx, openpyxl, reportlab, pypdf, pdfplumber**. No matplotlib. Codex updates may change this list; check with `python -B -c "import docx"` and similar. Never install anything that's missing.
+  - Python 3.12 with the standard library (which includes `sqlite3`, `csv`, `email`, `statistics`) plus (checked 2026-12-14): **numpy, pandas, Pillow, lxml, python-docx, python-pptx, openpyxl, xlsxwriter, reportlab, pypdf, pdfplumber** (with pdfminer and pypdfium2) and **dateutil**.
+  - **Not there** (checked 2026-12-14): matplotlib, scipy, statsmodels, scikit-learn, any text recognition (OCR), xlrd, pyxlsb, olefile, win32com, BeautifulSoup, yaml. Nor any of these programs: LibreOffice, pandoc, ImageMagick, Ghostscript, Tesseract, Node, Java.
+  - Codex updates may change these lists; check with `python -B -c "import docx"` and similar, or the monthly check. Never install anything that's missing.
   - **Always pass `-B`**, so no compiled `.pyc` files are written.
   - If a Codex update moves it, find it again (read-only): `find ~ -maxdepth 7 -iname "python.exe" | grep -v WindowsApps`
 - **Git Bash** and its tools: `sed`, `awk`, `grep`, `find`, `diff`, `cmp`, `unzip`, `md5sum`, `shuf`, `cp -p`, plus `antiword` (.doc) and `pdftotext` (.pdf). `curl` is present but falls under the download rule.
 - **Windows PowerShell 5.1**, built-in cmdlets only. There's no `&&`; use `; if ($?) { ... }`. Avoid function names that clash with built-in aliases.
-- **Reading Office files:** use the project's `_collab/tools/office_to_text.py` (read-only, no network). Never open source files in Office applications.
+- **Reading Office files, PDFs and emails:** use the project's `_collab/tools/office_to_text.py` (read-only, no network). Never open source files in Office applications. With `--pictures <folder>` it saves the pictures inside a file, and scanned PDF pages, as images the AI app can look at.
+- **Writing your own scripts** for a task (calculations, data cleaning, building a file) is within the approved tools: plain-text Python, run with the Python above, using only the libraries listed there (core rules, section 1; in a collab project, `PROTOCOL.md` §14).
 - **C#, `dotnet` and `csc.exe` are on this machine, but don't use them** (rule 1).
 
 ### Producing files (deliverables come in whatever format the user asks for)
@@ -34,14 +37,22 @@
 |---|---|---|
 | Word `.docx` | `python-docx` in the bundled Python | yes, 2026-12-10 |
 | PowerPoint `.pptx` | `python-pptx` | yes, 2026-12-10 |
-| Excel `.xlsx` | `openpyxl` (or `_collab/tools/md_to_xlsx.py` for an Excel copy of markdown tables) | yes |
+| Excel `.xlsx` | `openpyxl` for values (or `_collab/tools/md_to_xlsx.py` for an Excel copy of markdown tables). If live formulas are wanted: `xlsxwriter`, saving the calculated value with each formula, because a formula written without its result shows as empty to everything except Excel. | yes, 2026-12-14 |
 | PDF | `reportlab`, which draws the PDF directly. There's no Word→PDF converter here, so don't drive Word from a script. | yes, 2026-12-10 |
 | Images `.png` | Pillow | yes |
 | Markdown, CSV, text | Write directly | yes |
 
 - Codex also has its own built-in document, PDF, presentation and spreadsheet plugins, which can be used when Codex is the Worker.
-- Charts: there's no matplotlib. Draw them with Pillow, use native charts in `python-pptx`/`openpyxl`, or ask the user.
+- Charts: there's no matplotlib. Use native charts in `python-pptx`, `openpyxl` or `xlsxwriter` (they stay editable), draw them with Pillow, or ask the user.
 - If a format isn't in this table, say so at kickoff and agree an alternative. Never install a converter.
+
+### What this laptop can't do (don't look for a way round; say so, and ask)
+
+- **It can't draw a Word, PowerPoint or Excel file as a picture.** There's no LibreOffice, and Office is never driven from a script. So no AI can see a finished slide or page here. `_collab/tools/layout_check.py` measures the layout instead (it estimates), and the human pages through the finished file.
+- **A PDF page can be drawn** (pdfplumber with pypdfium2): `office_to_text.py <file> --pictures <folder> --pages all`.
+- **No text recognition (OCR).** A scan or screenshot is saved as an image and looked at with the AI app's own image viewer; its text can't be searched or extracted by script.
+- **Statistics:** numpy and pandas only. A simple regression can be done with numpy; anything that needs scipy or statsmodels means asking the user first.
+- **Formats not read:** `.xlsb`, password-protected files, OpenDocument beyond plain text. Old `.xls` is read with dates and percentages as stored numbers. Outlook `.msg` is read by the tool's own reader, which was tested on files made for the test: if anything looks incomplete, ask for the message as `.eml` or text.
 
 ### How each AI tool wakes itself up for auto-relay
 

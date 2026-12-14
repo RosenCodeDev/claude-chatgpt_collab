@@ -19,6 +19,8 @@ This computer is a company machine watched by security tools. They look for **ne
 
 **A stricter requirement never justifies a riskier tool.** If a rule or the user asks for something the approved tools seem unable to do (for example, "read every Excel sheet separately"), ask the user. Don't write a compiler-based or downloaded workaround. Check the project's `_collab/tools/` folder first; it may already have a vetted tool.
 
+**Writing a script is within the approved tools.** A plain-text script (`.py`, `.ps1`, `.sh`), run by an approved interpreter and using only what is already on this computer (machine profile), needs no question: it's how calculations, data work and documents get done. Test it on a small case whose answer you know before you rely on it. In a collab project, follow its `PROTOCOL.md` §14 (where scripts live, how they're tested and recorded). **If the job needs a library or program that isn't on the computer, that's rule 3 or 4: stop and ask.**
+
 **When you ask,** say four things in plain words: what you want to do, why, whether security tools might flag it, and a lower-profile alternative if there is one.
 
 ## 2. Subagents

@@ -71,10 +71,11 @@ Record anything learned in the machine profile, and add a line to `CHANGELOG.md`
 
 The installed rules (section 4) say when to offer this: once a month, at most once per conversation, never during an unattended turn. Also offer it whenever part of the profile turns out to be wrong.
 
-1. Run the **read-only** check: `<python> -B install/check_machine.py --profile <profile>`. It looks at the approved Python and its libraries, the command-line tools, which AI apps are present, Claude's organisation policy, the install state, whether the Python named in the project permission list exists, and whether the project tools still work (it runs `install/test_tools.py`, in memory). It changes nothing.
+1. Run the **read-only** check: `<python> -B install/check_machine.py --profile <profile>`. It looks at the approved Python and its libraries, the command-line tools, which AI apps are present, Claude's organisation policy, the install state, whether the Python named in the project permission list exists, when the last tool review was, and whether the project tools still work (it runs `install/test_tools.py`, in memory). It changes nothing.
    - If the self-test shows a FAIL or SKIP (for example after a Codex update changed its Python), tell the human which tool is affected. Don't install anything, and don't start a new project until it's sorted out.
 2. Compare the report with `global/machine-profiles/<profile>.md`. Tell the human in plain words what has changed, if anything: for example "Codex's Python now also has X" or "the Claude desktop app is no longer installed".
    - Facts only the human knows (company rules, which apps are allowed) aren't detected. Ask one short question: "Has anything changed in what your company allows?"
+   - If the report's **Tool review** line says there has been none yet, or that the last one is over four months old, add one line: "When you like, say 'improve the tools from past projects' and I'll look at what your finished projects needed." Don't run it as part of this check (`TOOL_REVIEW.md`).
 3. **With the human's yes:**
    - update the profile to match;
    - set **Last checked** to today and **Next check due** to one month later. If nothing changed, update only these two dates;

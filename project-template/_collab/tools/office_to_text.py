@@ -9,6 +9,10 @@ Run with the approved Python (see the machine profile), always with -B:
                                                             -> writes one <name>.txt per file, mirroring subfolders
     add --full                                              -> Excel: EVERY row and full cell values (no cut-offs)
     add --sheet "<name>" (may be repeated)                  -> Excel: only that sheet (the output says PARTIAL)
+    add --pictures <folder>                                 -> also save a viewable PNG of every picture inside
+                                                               the files, and of PDF pages that are scans or
+                                                               carry pictures, so that you can LOOK at them
+    add --pages "1-5,9" or --pages all (with --pictures)    -> PDF: save these pages as PNG
 
 THE RULE THIS TOOL FOLLOWS: every part of a file is either read, or named in a line that starts with "!!!" at
 the top of the output. Nothing is skipped silently. Read those lines first:
@@ -23,7 +27,8 @@ Two modes for Excel (Word, PowerPoint, PDF and the rest are always read in full)
 
 Per format:
   Excel .xlsx/.xlsm : sheet by sheet: name, state, used range, non-empty cell and row counts, then the rows with
-                      cell refs and values (formulas as =F -> value). A stored number is followed by what the
+                      cell refs and values (formulas as =F -> value; formulas without a saved result and
+                      error values such as #REF! are named in a PARTIAL line). A stored number is followed by what the
                       cell shows when that differs: 46096 [date 2026-03-15], 0.125 [12.5%], and
                       [format: ...] for numbers shown in thousands or millions. Hidden rows and columns are
                       marked. Cell notes and comments, text boxes, charts (series and values) and link addresses
@@ -43,16 +48,21 @@ Per format:
                       are marked. If pdftotext is missing or fails, the bundled pypdf is used and the output
                       says so.
   Visio .vsdx       : text of every page.
+  Email .eml/.msg   : sender, recipients, date, subject and the body text; attachments are named as NOT READ.
   .doc -> antiword; .txt/.csv/.md ... -> as text (UTF-8, UTF-16 or Windows-1252);
   .odt/.ods/.odp -> text only (PARTIAL); .xlsb -> NOT READ;
-  .ppt/.msg/.rtf and anything else -> a rough scan for readable text (PARTIAL).
+  .ppt/.rtf and anything else -> a rough scan for readable text (PARTIAL).
+  Pictures          : shown in place as [picture <name>: <description>]. Their content is never in the text.
+                      --pictures saves them as <file>.<name>.png (re-encoded copies, never raw embedded files).
   All OOXML: docProps/core.xml first.
 
 Safety: source files are opened read-only (zipfile / open(..., "rb")); the XML parser has network access and
-entity resolution switched off; the only external programs are the installed antiword and pdftotext.
+entity resolution switched off; the only external programs are the installed antiword and pdftotext. The
+only files this tool writes are the .txt files of --out and the .png files of --pictures.
 """
 import argparse
 import datetime
+import io
 import os
 import posixpath
 import re
@@ -75,6 +85,9 @@ LAST = {"why": ""}    # why the last external program gave nothing
 
 PARSER = etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=True, recover=True)
 IMAGES = {"png", "jpg", "jpeg", "gif", "bmp", "tif", "tiff", "emf", "wmf", "svg", "wdp", "jxr", "ico"}
+# --pictures: the folder for viewable copies, the PDF pages asked for, and what happened for the current file
+PICS = {"dir": None, "pages": None, "name": "", "saved": [], "failed": [], "small": 0}
+MAX_PAGE_IMAGES = 150
 
 
 def not_read(msg):
@@ -344,6 +357,93 @@ def linked_lines(z, kind, part, cap=None):
     return ["[SmartArt]"] + lines + ["[/SmartArt]"] if lines else []
 
 
+def pic_mark(node, rels, descr=None):
+    """[picture <its file name inside the document>: <description>] for a picture element."""
+    if descr is None:
+        pr = next((e for e in node.iter() if ln(e.tag) == "cNvPr"), None)
+        descr = (pr.get("descr") or pr.get("title") or "") if pr is not None else ""
+    blip = next((e for e in node.iter() if ln(e.tag) == "blip"), None)
+    tgt = (rels or {}).get(rid(blip, "embed")) if blip is not None and rid(blip, "embed") else None
+    name = posixpath.basename(tgt[0]) if tgt else ""
+    descr = descr.strip().replace("\n", " ")
+    return "[picture%s%s]" % (" " + name if name else "", ": " + descr if descr else "")
+
+
+def save_image(img, label):
+    """Save a Pillow image as PNG in the --pictures folder: a re-encoded copy, never the raw embedded file."""
+    if max(img.size) > 2200:
+        img.thumbnail((2200, 2200))
+    if img.mode not in ("RGB", "RGBA", "L"):
+        img = img.convert("RGBA" if (img.mode in ("P", "LA", "PA") or "A" in img.mode) else "RGB")
+    name = "%s.%s.png" % (PICS["name"], label)
+    dest = os.path.join(PICS["dir"], name)
+    os.makedirs(_long(os.path.dirname(dest)), exist_ok=True)
+    img.save(_long(dest), "PNG")
+    PICS["saved"].append(name.replace("\\", "/"))
+
+
+def save_pictures(z):
+    """--pictures: save a viewable PNG of each picture inside an Office file."""
+    try:
+        from PIL import Image
+    except ImportError:
+        PICS["failed"].append("this Python has no picture library (Pillow)")
+        return
+    for n in z.namelist():
+        ext = n.rsplit(".", 1)[-1].lower() if "." in n else ""
+        if "/media/" not in n or ext not in IMAGES:
+            continue
+        base = posixpath.basename(n)
+        try:
+            img = Image.open(io.BytesIO(z.read(n)))
+            img.load()
+            if min(img.size) < 24:
+                PICS["small"] += 1   # dots, lines, colour swatches
+                continue
+            stem = base.rsplit(".", 1)[0]
+            used = ("%s.%s.png" % (PICS["name"], stem)).replace("\\", "/")
+            save_image(img, base if used in PICS["saved"] else stem)   # image1.png and image1.emf must not collide
+        except Exception as e:  # a format Pillow cannot show (often .emf/.wmf/.svg): say so, carry on
+            PICS["failed"].append("%s (%s)" % (base, type(e).__name__))
+
+
+def pdf_page_images(path, pages):
+    """--pictures: save PDF pages as PNG with the bundled pdfplumber. pages: a list of page numbers, or "all"."""
+    try:
+        import pdfplumber
+    except ImportError:
+        PICS["failed"].append("this Python cannot turn PDF pages into pictures (no pdfplumber)")
+        return
+    try:
+        with pdfplumber.open(path) as doc:
+            total = len(doc.pages)
+            want = list(range(1, total + 1)) if pages == "all" else [i for i in pages if 1 <= i <= total]
+            if len(want) > MAX_PAGE_IMAGES:
+                PICS["failed"].append("only the first %d of %d page(s) asked for were saved; name the others with --pages"
+                                      % (MAX_PAGE_IMAGES, len(want)))
+                want = want[:MAX_PAGE_IMAGES]
+            for i in want:
+                try:
+                    save_image(doc.pages[i - 1].to_image(resolution=110).original, "page-%03d" % i)
+                except Exception as e:
+                    PICS["failed"].append("page %d (%s)" % (i, type(e).__name__))
+    except Exception as e:
+        PICS["failed"].append("the PDF pages (%s)" % type(e).__name__)
+
+
+def parse_pages(text):
+    if text.strip().lower() == "all":
+        return "all"
+    out = set()
+    for part in text.split(","):
+        m = re.fullmatch(r"\s*(\d+)\s*(?:-\s*(\d+))?\s*", part)
+        if not m:
+            sys.exit('ERROR: --pages must look like "1-5,9" or "all"')
+        a, b = int(m.group(1)), int(m.group(2) or m.group(1))
+        out.update(range(a, b + 1))
+    return sorted(out)
+
+
 def census(z):
     """Name what this Office file contains that the text does not show. Call it after reading the file."""
     pics = av = big = 0
@@ -368,6 +468,8 @@ def census(z):
             partial("the file contains macros, which are not read")
         elif "/externalLinks/" in n and n.endswith(".xml") and "_rels" not in n:
             partial("the workbook links to other workbooks: those values are the last saved ones")
+    if PICS["dir"] and pics:
+        save_pictures(z)
     if pics:
         not_read("%d picture(s), the largest %s: anything that exists only as a picture (a pasted chart or table, "
                  "a scan, a screenshot) is not read" % (pics, "%d KB" % (big // 1024) if big >= 1024 else "under 1 KB"))
@@ -547,6 +649,8 @@ def sheet_drawings(z, part, sh):
         for e in d.iter():
             if ln(e.tag) == "chart" and rid(e) in drels:
                 sh.extra += linked_lines(z, "chart", drels[rid(e)][0], None if FULL else MAX_POINTS)
+            elif ln(e.tag) == "pic":
+                sh.shapes.append(pic_mark(e, drels))
 
 
 def xlsx(z):
@@ -560,8 +664,11 @@ def xlsx(z):
     styles = next((v[0] for v in wrels.values() if v[1].endswith("/styles")), "xl/styles.xml")
     kinds = cell_formats(z, styles)
     d1904 = any(ln(e.tag) == "workbookPr" and e.get("date1904") in ("1", "true") for e in wb.iter())
+    by_script = any(ln(e.tag) == "calcPr" and e.get("fullCalcOnLoad") in ("1", "true") for e in wb.iter())
+    n_formulas = 0
     links, link_no = [], {}
     sheets = []
+    no_result, errors = [], []   # formula cells without a saved result; cells that hold an error value
     for s in wb.iter():
         if ln(s.tag) != "sheet":
             continue
@@ -631,7 +738,13 @@ def xlsx(z):
                         sh.units.setdefault(text, []).append(col)
                     elif kind:
                         val = v + shown(v, kind, text, d1904)
+                where = "%s!%s" % (sh.name, r or "?")
+                if t == "e" and v:
+                    errors.append("%s %s" % (where, v))
                 if f is not None:
+                    n_formulas += 1
+                    if val is None or val == "":
+                        no_result.append(where)
                     val = "=%s -> %s" % (f, val if val is not None else "")
                 sh.set(row, col, val)
                 el.clear()
@@ -660,6 +773,16 @@ def xlsx(z):
             if not ext and (typ.endswith("/comments") or "threadedComment" in typ):
                 sh.comments += sheet_comments(z, tgt)
         sheet_drawings(z, part, sh)
+    if no_result:
+        partial("%d formula cell(s) have no saved result, so their values are NOT in the text (the workbook was built by "
+                "a script, or never recalculated and saved in Excel): %s%s"
+                % (len(no_result), ", ".join(no_result[:8]), " ..." if len(no_result) > 8 else ""))
+    if by_script and n_formulas > len(no_result):
+        partial("the %d formula result(s) shown were saved by the script that built this workbook, not calculated by "
+                "Excel (it recalculates when opened; a result of 0 may simply mean 'not calculated'): check them "
+                "against your own calculation" % (n_formulas - len(no_result)))
+    if errors:
+        partial("%d cell(s) hold an error value: %s%s" % (len(errors), ", ".join(errors[:8]), " ..." if len(errors) > 8 else ""))
     return render(sheets, links=links)
 
 
@@ -948,7 +1071,7 @@ def para_text(p, ctx=None):
             elif t == "docPr":
                 state["descr"] = (ch.get("descr") or ch.get("title") or "").strip()
             elif t == "pic" and "picture" in ch.tag:
-                out.append("[picture%s]" % (": " + state["descr"] if state["descr"] else ""))
+                out.append(pic_mark(ch, ctx.rels if ctx is not None else None, state["descr"]))
             elif t == "imagedata":
                 out.append("[picture]")
             elif t == "chart" and rid(ch):
@@ -1191,9 +1314,7 @@ def shape_lines(node, z, rels, links, out):
         if t == "grpSp":
             shape_lines(sh, z, rels, links, out)
         elif t == "pic":
-            pr = next((e for e in sh.iter() if ln(e.tag) == "cNvPr"), None)
-            alt = ((pr.get("descr") or pr.get("title") or "") if pr is not None else "").strip()
-            out.append("[picture%s]" % (": " + alt.replace("\n", " ") if alt else ""))
+            out.append(pic_mark(sh, rels))
         elif t == "graphicFrame":
             done = False
             for e in sh.iter():
@@ -1404,7 +1525,9 @@ def pdf(path):
         partial("the PDF may be incomplete: %s" % why)
     if not text.strip():
         not_read("the PDF has no text layer (scanned pages or pictures only): nothing was read")
-        return "(no text layer: scanned PDF; treat as UNREADABLE)\n"
+        if PICS["dir"]:
+            pdf_page_images(path, PICS["pages"] or "all")
+        return "(no text layer: scanned PDF; treat as UNREADABLE unless you look at the saved page pictures)\n"
     body, n, blank = pdf_pages(text)
     if blank:
         partial("%d of %d PDF page(s) have no text layer and were not read: page(s) %s"
@@ -1414,7 +1537,195 @@ def pdf(path):
         not_read("picture(s) on %d of %d PDF page(s) (page(s) %s): anything that exists only as a picture (a chart, a "
                  "scanned table, a screenshot) is not read"
                  % (len(pics), n, ", ".join(map(str, pics[:40])) + (" ..." if len(pics) > 40 else "")))
+    if PICS["dir"]:
+        pdf_page_images(path, PICS["pages"] or sorted(set(blank) | set(pics)))
     return head + "--- pages: %d\n" % n + body
+
+
+def html_text(s):
+    """The visible text of an HTML fragment, one line per paragraph, row or line break."""
+    import html
+    s = re.sub(r"(?is)<(script|style|head)\b.*?</\1>", " ", s)
+    s = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</tr>|</li>|</h\d>", "\n", s)
+    s = html.unescape(re.sub(r"<[^>]+>", " ", s))
+    return "\n".join(x for x in (re.sub(r"[ \t\xa0]+", " ", l).strip() for l in s.splitlines()) if x)
+
+
+def eml_bytes(b):
+    """An email saved as .eml (standard library email parser)."""
+    import email
+    import email.policy
+    m = email.message_from_bytes(b, policy=email.policy.default)
+    out = ["--- email"]
+    for h in ("From", "To", "Cc", "Bcc", "Date", "Subject"):
+        if m[h]:
+            out.append("%s: %s" % (h, re.sub(r"\s+", " ", str(m[h]))))
+    if len(out) == 1:
+        partial("no email headers (From, To, Date, Subject) were found: this may not be a real .eml file")
+    body, text = m.get_body(preferencelist=("plain", "html")), ""
+    if body is None:
+        partial("no text body was found in this email")
+    else:
+        try:
+            text = body.get_content()
+        except Exception:
+            text = (body.get_payload(decode=True) or b"").decode("utf-8", "replace")
+        if body.get_content_type() == "text/html":
+            text = html_text(text)
+            out.append("--- note: this email has only an HTML body; its text follows without the layout")
+    names = [part.get_filename() or part.get_content_type() for part in m.iter_attachments()]
+    if names:
+        not_read("%d email attachment(s): %s%s. Ask for them as separate files"
+                 % (len(names), ", ".join(names[:8]), " ..." if len(names) > 8 else ""))
+    return "\n".join(out) + "\n--- body\n" + text.strip() + "\n"
+
+
+def cfb_entries(data):
+    """Every entry of a compound file (the container of .msg): (entries, read(entry) -> bytes, kids(index) ->
+    the indexes directly inside that storage). None if the data is not a compound file."""
+    if len(data) < 512 or data[:8] != b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1":
+        return None
+    ss = 1 << struct.unpack_from("<H", data, 0x1E)[0]
+    mss = 1 << struct.unpack_from("<H", data, 0x20)[0]
+    n_fat, dir_start = struct.unpack_from("<iI", data, 0x2C)[0], struct.unpack_from("<i", data, 0x30)[0]
+    cutoff = struct.unpack_from("<I", data, 0x38)[0]
+    mini_start, n_mini, dif_start, n_dif = struct.unpack_from("<iiii", data, 0x3C)
+    off = lambda k: (k + 1) * ss
+    fat_secs = [k for k in struct.unpack_from("<109i", data, 0x4C) if k >= 0][:n_fat]
+    ds, guard = dif_start, 0
+    while ds >= 0 and len(fat_secs) < n_fat and guard < n_dif + 2:
+        guard += 1
+        vals = struct.unpack_from("<%di" % (ss // 4), data, off(ds))
+        fat_secs += [k for k in vals[:-1] if k >= 0][: n_fat - len(fat_secs)]
+        ds = vals[-1]
+    fat = []
+    for k in fat_secs:
+        if off(k) + ss <= len(data):
+            fat += struct.unpack_from("<%di" % (ss // 4), data, off(k))
+
+    def chain(start, table, read):
+        out, k, g = bytearray(), start, 0
+        while 0 <= k < len(table) and g < 2000000:
+            g += 1
+            out += read(k)
+            k = table[k]
+        return bytes(out)
+
+    big = lambda k: data[off(k): off(k) + ss]
+    dirs = chain(dir_start, fat, big)
+    ents = []
+    for e in range(len(dirs) // 128):
+        b = e * 128
+        nl = struct.unpack_from("<H", dirs, b + 64)[0]
+        left, right, child = struct.unpack_from("<III", dirs, b + 68)
+        start, size = struct.unpack_from("<iI", dirs, b + 116)
+        ents.append({"name": dirs[b: b + max(nl - 2, 0)].decode("utf-16-le", "replace"), "type": dirs[b + 66],
+                     "left": left, "right": right, "child": child, "start": start, "size": size})
+    root = next((x for x in ents if x["type"] == 5), None)
+    mini = chain(root["start"], fat, big) if root else b""
+    mf = chain(mini_start, fat, big) if mini_start >= 0 else b""
+    minifat = list(struct.unpack_from("<%di" % (len(mf) // 4), mf)) if mf else []
+
+    def read(ent):
+        if ent["size"] < cutoff and mini:
+            return chain(ent["start"], minifat, lambda k: mini[k * mss:(k + 1) * mss])[:ent["size"]]
+        return chain(ent["start"], fat, big)[:ent["size"]]
+
+    def kids(i):
+        out, stack, seen = [], [ents[i]["child"]], set()
+        while stack:
+            k = stack.pop()
+            if k >= len(ents) or k in seen:   # 0xFFFFFFFF means "none"
+                continue
+            seen.add(k)
+            out.append(k)
+            stack += [ents[k]["left"], ents[k]["right"]]
+        return out
+
+    return ents, read, kids
+
+
+def msg_bytes(data):
+    """An Outlook .msg file: sender, recipients, date, subject, body; attachments are named. None if it is not one."""
+    tree = cfb_entries(data)
+    if tree is None:
+        return None
+    ents, read, kids = tree
+    root = next((i for i, e in enumerate(ents) if e["type"] == 5), None)
+    if root is None:
+        return None
+    top = {ents[i]["name"]: i for i in kids(root)}
+    if not any(n.startswith("__substg1.0_") for n in top):
+        return None
+
+    def prop(table, pid):
+        for suffix, enc in (("001F", "utf-16-le"), ("001E", "cp1252")):
+            i = table.get("__substg1.0_%s%s" % (pid, suffix))
+            if i is not None:
+                return read(ents[i]).decode(enc, "replace").replace("\x00", "").strip()
+        return ""
+
+    when = {}
+    i = top.get("__properties_version1.0")
+    if i is not None:
+        props = read(ents[i])
+        for o in range(32, len(props) - 15, 16):
+            typ, pid = struct.unpack_from("<HH", props, o)
+            if typ == 0x0040 and pid in (0x0039, 0x0E06):   # time sent, time delivered
+                ticks = struct.unpack_from("<Q", props, o + 8)[0]
+                try:
+                    when[pid] = (datetime.datetime(1601, 1, 1) + datetime.timedelta(microseconds=ticks // 10)).strftime("%Y-%m-%d %H:%M UTC")
+                except OverflowError:
+                    pass
+    out = ["--- email (Outlook .msg)"]
+    sender, addr = prop(top, "0C1A"), prop(top, "5D01") or prop(top, "0C1F")
+    if sender or addr:
+        out.append("From: %s%s" % (sender, " <%s>" % addr if "@" in addr and addr != sender else ""))
+    for label, pid in (("To", "0E04"), ("Cc", "0E03")):
+        if prop(top, pid):
+            out.append("%s: %s" % (label, prop(top, pid)))
+    out.append("Date: %s" % (when.get(0x0039) or when.get(0x0E06) or "(not found)"))
+    out.append("Subject: %s" % prop(top, "0037"))
+    out.append("--- note: read by this tool's own Outlook reader, which was tested on files made for the test, not on "
+               "mail saved by every Outlook version. If anything looks incomplete, ask the human to save the message as .eml or .txt.")
+    text = prop(top, "1000")
+    if not text:
+        i = top.get("__substg1.0_10130102")
+        if i is not None:
+            raw = read(ents[i])
+            try:
+                text = html_text(raw.decode("utf-8"))
+            except UnicodeDecodeError:
+                text = html_text(raw.decode("cp1252", "replace"))
+            out.append("--- note: this email has only an HTML body; its text follows without the layout")
+        elif prop(top, "1013"):
+            text = html_text(prop(top, "1013"))
+            out.append("--- note: this email has only an HTML body; its text follows without the layout")
+        elif "__substg1.0_10090102" in top:
+            partial("the body of this email is stored only as compressed rich text, which this tool cannot read")
+        else:
+            partial("no body was found in this email")
+    names = []
+    for name, i in sorted(top.items()):
+        if name.startswith("__attach_version1.0_"):
+            sub = {ents[k]["name"]: k for k in kids(i)}
+            names.append(prop(sub, "3707") or prop(sub, "3704") or "(unnamed)")
+    if names:
+        not_read("%d email attachment(s): %s%s. Ask for them as separate files"
+                 % (len(names), ", ".join(names[:8]), " ..." if len(names) > 8 else ""))
+    return "\n".join(out) + "\n--- body\n" + text.strip() + "\n"
+
+
+def email_file(path, ext):
+    with open(path, "rb") as fh:
+        data = fh.read()
+    if ext == ".eml":
+        return eml_bytes(data)
+    try:
+        text = msg_bytes(data)
+    except Exception:  # a damaged or unusual container: fall back to the rough scan, which says PARTIAL
+        text = None
+    return text if text is not None else bin_text(path)
 
 
 def odf(z):
@@ -1458,6 +1769,8 @@ def read_file(path, ext):
         return run("antiword.exe" if os.name == "nt" else "antiword", [path]) or bin_text(path)
     if ext == ".pdf":
         return pdf(path)
+    if ext in (".eml", ".msg"):
+        return email_file(path, ext)
     if ext in (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".tif", ".tiff"):
         not_read("image file: this tool reads no text from pictures")
         return "(image file: view it directly if your tool can show images)\n"
@@ -1466,11 +1779,12 @@ def read_file(path, ext):
     return bin_text(path)
 
 
-def extract(path):
+def extract(path, rel=None):
     """Return the text of one file (never raises). Lines starting with !!! at the top say what was NOT read."""
     ext = os.path.splitext(path)[1].lower()
     NOTES["not_read"], NOTES["partial"] = [], []
     READ.clear()
+    PICS.update(name=rel or os.path.basename(path), saved=[], failed=[], small=0)
     try:
         body = read_file(path, ext)
     except zipfile.BadZipFile:
@@ -1493,6 +1807,15 @@ def extract(path):
         head += "!!! PARTIAL: %s.\n" % "; ".join(NOTES["partial"])
     if head:
         CUT["flagged"] += 1
+    if PICS["dir"]:
+        if PICS["saved"]:
+            head += ("--- pictures saved for viewing in %s: %s%s. LOOK at each one that could hold content (a chart, a "
+                     "table, a scan): only looking settles a NOT READ line about pictures.\n"
+                     % (PICS["dir"], ", ".join(PICS["saved"][:60]), " ..." if len(PICS["saved"]) > 60 else ""))
+        if PICS["small"]:
+            head += "--- %d very small picture(s) (dots, lines, colour swatches) were not saved.\n" % PICS["small"]
+        if PICS["failed"]:
+            head += "!!! PICTURES NOT SAVED: %s. Treat their content as unverified.\n" % "; ".join(PICS["failed"][:20])
     return head + body
 
 
@@ -1514,10 +1837,21 @@ def main(argv=None):
                     help="Excel: every row and full cell values (use it whenever values are checked)")
     ap.add_argument("--sheet", action="append", metavar="NAME",
                     help="Excel: read only this sheet (may be repeated); the output is then marked PARTIAL")
+    ap.add_argument("--pictures", metavar="FOLDER",
+                    help="also save a viewable PNG of each picture inside the files, and of PDF pages that are scans "
+                         "or carry pictures, in this folder, so that you can look at them")
+    ap.add_argument("--pages", metavar="LIST", help='with --pictures, for PDFs: the pages to save, "1-5,9" or "all"')
     a = ap.parse_args(argv)
     global FULL, SHEETS
     FULL = a.full
     SHEETS = {s.strip().lower() for s in a.sheet} if a.sheet else None
+    if a.pages and not a.pictures:
+        ap.error("--pages needs --pictures <folder>")
+    PICS["dir"] = os.path.abspath(a.pictures) if a.pictures else None
+    PICS["pages"] = parse_pages(a.pages) if a.pages else None
+    for src in a.paths:
+        if PICS["dir"] and os.path.isdir(src) and os.path.commonpath([os.path.abspath(src), PICS["dir"]]) == os.path.abspath(src):
+            ap.error("--pictures must not be inside an input folder (inputs are read-only)")
     flags = (" --full" if FULL else "") + ("".join(' --sheet "%s"' % s for s in a.sheet) if a.sheet else "")
 
     jobs, used, missing = [], set(), 0  # (source file, relative name for output)
@@ -1544,7 +1878,7 @@ def main(argv=None):
             ap.error("use --out <folder> when reading a folder or several files")
         if hasattr(sys.stdout, "reconfigure"):
             sys.stdout.reconfigure(encoding="utf-8")
-        sys.stdout.write("### %s | office_to_text.py%s\n%s" % (jobs[0][0], flags, extract(jobs[0][0])))
+        sys.stdout.write("### %s | office_to_text.py%s\n%s" % (jobs[0][0], flags, extract(jobs[0][0], jobs[0][1])))
         warn_if_cut()
         return 1 if missing else 0
 
@@ -1557,7 +1891,7 @@ def main(argv=None):
         dest = os.path.join(out_root, rel + ".txt")
         os.makedirs(_long(os.path.dirname(dest)), exist_ok=True)
         with open(_long(dest), "w", encoding="utf-8", newline="\n") as fh:
-            fh.write("### %s | office_to_text.py%s\n%s" % (src, flags, extract(src)))
+            fh.write("### %s | office_to_text.py%s\n%s" % (src, flags, extract(src, rel)))
         n += 1
     print("written: %d text file(s) to %s" % (n, out_root))
     warn_if_cut()

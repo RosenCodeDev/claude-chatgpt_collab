@@ -40,6 +40,7 @@ These rules apply whichever tool fills a role (Claude Code, Codex or anything el
   - the exact output format: rows for the item list (§10), plus any notes;
   - **where to save its output.**
 - **Helpers save their own output.** Each producer, verifier or auditor saves its output itself, to the file you name in your role's folder (`_collab/worker/raw/` or `_collab/reviewer/`). It then returns only a short summary: counts, its Medium and Low items, and any problems. Raw files are never edited afterwards. If your tool's helpers can't write files, save what they return yourself, word for word.
+- **A helper that writes a script** follows §14, and names the script and how it tested it in its summary. You add the line to your `SCRIPTS.md`.
 - **Blind checks:** a checker subagent (the Worker's verifier, or the Reviewer's auditor) **never sees** the answer it is checking: no proposed result, no rationale, no confidence. It works from the source and the brief only. Its brief says so in these words: read only the sources, the method sheet and the files named in the brief; open nothing else in `_collab/` or `deliverables/` except the tools, because other answers are stored there; and say so in your summary if you saw another answer by accident.
 - **Random samples** are drawn by script: `items_tool.py sample <item list> --out <sample file>` takes every item that isn't High, plus a random share of the High items (Worker: `--pct 10 --min 10`; Reviewer: `--pct 20 --min 15`; a pilot: `--all`). The sample file records the rule and the random seed, so the draw can be repeated and audited. The Reviewer makes its own draw and never re-uses the Worker's.
 - **Every sampled item must come back.** Run `items_tool.py compare` with `--expected <sample file>`: it lists each sampled item that no checker returned (`NOT CHECKED`). Re-send those. An item that wasn't checked never counts as agreed.
@@ -65,6 +66,9 @@ These rules apply whichever tool fills a role (Claude Code, Codex or anything el
 - **Check against a full read.** `office_to_text.py` shows only the first 30 rows of each Excel sheet unless you add `--full`. Its output then starts with `!!! TRUNCATED`. Whenever a value is checked against a spreadsheet, use `--full` (or read it with `openpyxl`/`pandas`). A summary read is never evidence that a value is right or missing.
 - **`!!! NOT READ` and `!!! PARTIAL` mean unverified, not absent.** The reader puts these lines at the top of its output when a file holds something the text doesn't show: pictures, embedded files, a chart without saved numbers, a password, an unsupported format, tracked changes. Look at that content another way (view the picture, or ask the human), or give the item Medium at most and say why. Never conclude that a source doesn't say something while such a line is unexplained.
 - **What the reader adds in brackets:** an Excel cell shows the stored value and then its meaning (`46096 [date 2026-03-15]`, `0.125 [12.5%]`, `[format: …]` for unusual number formats such as thousands or millions). Hidden rows, columns and slides are marked. Word tracked changes appear as `[deleted: …]` and `[inserted: …]`. PDF text carries `=== PAGE n` lines, so cite the page.
+- **Pictures can be looked at.** `office_to_text.py <file> --pictures <folder>` saves every picture inside an Office file, and every scanned or picture page of a PDF, as an image file (`--pages "3,7"` or `--pages all` for chosen PDF pages). The text names each one: `[picture image3.png: …]`. Open each saved image with your app's image viewer and read it yourself. A `!!! NOT READ` picture line is settled only by looking, or by rating the item Medium at most. Each role saves and looks at its own pictures, in its own folder; a checker never relies on someone else's description of a picture.
+- **Formulas.** The reader shows a formula with the result saved in the file (`=A1*2 -> 20`). A `!!! PARTIAL` line says when formulas have no saved result, when the results were saved by the script that built the workbook and not calculated by Excel, and which cells hold an error value. Never take a number from such a cell on trust: work it out yourself from the inputs.
+- **Emails:** `.eml` and Outlook `.msg` files are read (sender, recipients, date, subject, body). Their attachments are only named, in a `!!! NOT READ` line: ask the human for them as separate files.
 - **Web sources** (only if BRIEF.md allows web research, §12): give the full web address, the date you read it and a short exact quote that supports the claim.
 - **Confidence** (used wherever the brief needs a judgment per item):
 
@@ -158,6 +162,8 @@ Append only. Add one entry per completed step, per review-driven change and per 
 5. anything that looks like getting around security (Bypass, encoded commands, scheduled tasks, registry, proxies);
 6. let one AI tool launch another, or use a script to type into or click on another app.
 
+**Writing a script is allowed:** a plain-text script, run with the approved interpreter and using only what is already on the computer, is within the approved tools (§14). Needing anything that isn't on the computer means asking first.
+
 **If something is blocked, stop and tell the human.** A stricter requirement never justifies a riskier tool; check `_collab/tools/` first, then ask. An unattended turn that needs a yes doesn't guess. It sets **Whose turn** to `HUMAN: decision needed`, writes the question in **Message for the human**, and stops.
 
 ## §9 Output formats and formatting
@@ -166,9 +172,12 @@ Append only. Add one entry per completed step, per review-driven change and per 
 2. **Make them with the approved tools** listed in the machine profile under "Producing files". Never drive Office applications from a script, and never install a converter.
    - If a requested format can't be produced with the approved tools, say so at kickoff. Agree an alternative with the human.
    - Don't discover this late. If it happens anyway, stop and ask.
+   - **Excel deliverables hold values worked out in Python.** If the brief wants live formulas, write them with `xlsxwriter` and save the calculated value with each one (`write_formula(cell, formula, format, value)`). A formula written without its result shows as an empty cell to everything except Excel itself, including both roles' checks.
 3. **Check the real file, not a draft of it.**
    - The Worker reads back every file it produced, for example with `_collab/tools/office_to_text.py` for Word, PowerPoint, Excel and PDF, and looks at any images.
    - The Reviewer reviews the actual delivered files.
+   - **Nobody here can see a finished Office page:** this computer can't draw a Word, PowerPoint or Excel file as a picture. So both roles run `python -B _collab/tools/layout_check.py deliverables`, which measures instead (text that won't fit, things off the slide or overlapping, empty placeholders, leftover text, numbers that will show as `#####`). Fix every `PROBLEM` line, or explain it in the handoff; look at every `CHECK` line and decide. It estimates, so a clean result isn't proof: `HUMAN_REVIEW.md` asks the human to page through each such file.
+   - **A PDF can be seen:** `office_to_text.py <file> --pictures <folder> --pages all` saves each page as an image. Look at every page.
 4. **Markdown files the human reads** (`HUMAN_REVIEW.md`, `START_HERE.md`, and any deliverable the brief asks for in markdown):
    - Every table uses the **product-table HTML format**. Copy the `<style>` block and the skeleton from `_collab/templates/table-style.md`, with one `<style>` block per file, directly under its `# Title`.
    - Inside cells, write HTML (`<b>`, `<code>`), and escape `&`, `<` and `>`.
@@ -209,6 +218,7 @@ Every producer, verifier, auditor and referee gets it, so they all apply the sam
    - Reviewer: every number and every conclusion, plus 20% (at least 15) of the other claims.
 2. **Blind coverage check.** A checker who has **not** seen the deliverable reads the brief and the sources. It lists what a good answer must cover: key facts, numbers, risks and caveats. Comparing that list with the deliverable shows what's missing.
 3. **Consistency check.** One checker reads the whole deliverable for contradictions: numbers, names or dates that differ between sections, for example a summary that says 12% when the body says 14%. It also looks for claims that have no row in the claims list.
+   - **Numbers are traced by script:** `python -B _collab/tools/items_tool.py numbers <deliverable> _collab/worker/claims.csv` lists every number in the deliverable that is in no row of the claims list. Each one gets a row with its source, or leaves the deliverable. Years and single digits are left out unless you add `--years` or `--small`; the tool says how many digit groups it couldn't read, and those are checked by eye.
 
 The Worker runs all three before handing over. The Reviewer runs its own, independently.
 
@@ -236,3 +246,16 @@ The Worker runs all three before handing over. The Reviewer runs its own, indepe
   - settle **every** disagreement (§3);
   - **personally read one randomly chosen batch per QC helper.** If you find a problem its helper missed, redo that helper's QC.
 - **The blind checks and sample sizes don't change.**
+
+## §14 Scripts written during a project
+
+The tools in `_collab/tools/` cover what both roles lean on: reading sources, comparing answers, sampling, the status board. For anything else the task needs (a calculation, cleaning data, building a deliverable, a check of your own), **write a script**. That is within the approved tools as long as all of this holds:
+
+- **Plain text, approved interpreter, what's already there.** A `.py` file run with the approved Python and `-B`, using only the standard library and the libraries listed in the machine profile. **If the job needs a library or program that isn't on the computer, stop and ask the human** (§8). Never install, download or compile to get round it, and never write a stand-in for a compiled tool.
+- **Where it lives:** your own role's folder, `_collab/worker/scripts/` or `_collab/reviewer/scripts/`. Never `_collab/tools/`, which stays fixed for the whole project.
+- **What it may touch:** it reads `inputs/` and never writes there. It writes only in your role's folder; a Worker's script may also write to `deliverables/`. No network access.
+- **Test it on a known case before you rely on it.** Run it on a small example whose right answer you worked out another way (by hand, or straight from the source), including one awkward case: an empty value, a total row, a negative number. A script that fails its test is fixed or dropped, never trusted "mostly".
+- **Record it:** one line per script in `_collab/worker/SCRIPTS.md` or `_collab/reviewer/SCRIPTS.md`: its file name, what it does, which results depend on it, and how it was tested with what result. The record is for agents; the human is never asked to read or judge a script.
+- **Independence.** The Reviewer never checks the Worker's results by running or copying the Worker's script: a mistake in it would then pass both sides. It works the numbers out its own way (its own script written from the brief and the method sheet, or by hand for a sample) and compares the results. It may read the Worker's script to find the cause of a difference, **after** its own result exists. The same holds between a producer and its blind checker.
+- **A script is a shared rule** (§10): when a script that produced results changes, every item it produced counts as changed.
+- **Projects don't share scripts.** Never read or copy a script from another project's folder: it may carry another client's details, and it was tested only for that job. A useful script becomes a fixed tool only through the tool review in the master folder, which the human starts.
