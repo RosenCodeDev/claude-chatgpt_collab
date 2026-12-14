@@ -321,8 +321,8 @@ If something is blocked, they stop and tell you, rather than look for another ro
       <td>The "set up this folder" instructions, installed into both apps</td>
     </tr>
     <tr>
-      <td><code>install/install.py</code>, <code>install/check_machine.py</code>, <code>INSTALL.md</code></td>
-      <td>The installer, the read-only monthly check, and the instructions the agent follows</td>
+      <td><code>install/install.py</code>, <code>install/check_machine.py</code>, <code>install/test_tools.py</code>, <code>INSTALL.md</code></td>
+      <td>The installer, the read-only monthly check, the self-test of the project tools, and the instructions the agent follows</td>
     </tr>
     <tr>
       <td><code>DESIGN_NOTES.md</code></td>

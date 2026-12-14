@@ -22,4 +22,5 @@ Values for **Whose turn**: `WORKER` · `REVIEWER` · `HUMAN REVIEW` · `HUMAN: d
 Values for **Turn state**: `READY` · `IN PROGRESS: <Role> (<Tool>) since <YYYY-MM-DD HH:MM>`.
 Values for **Auto-relay**: `OFF` · `ON` · `PAUSED (by the human, <time>)` · `OFF (<reason>)`.
 Format for **Round**: `<N> · Checkpoint <k> · fix round <m> of 3` (PROTOCOL §7). **Open items**: copy the counts from `python -B _collab/tools/open_items.py`.
+After you overwrite this file, run `python -B _collab/tools/status_tool.py check`.
 Notices from the alarms (for example "the other app looks stuck") are in `RELAY_NOTES.md`.

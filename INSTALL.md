@@ -7,7 +7,8 @@ The human isn't technical. Explain each step in one plain sentence, and ask befo
 1. Find the approved Python from the machine profile in use. On the work laptop it's `~/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe`.
 2. From this folder, run `<python> -B install/install.py --check` and show the human what's outdated.
 3. Run `<python> -B install/install.py --profile <profile>`, using the profile named in the installed `~/.claude/CLAUDE.md` header (default `work-laptop-windows`).
-4. Tell the human to restart the Codex app and open a new Claude chat.
+4. If a script in `project-template/_collab/tools/` changed, run `<python> -B install/test_tools.py` (read-only, in memory). Every line must say PASS.
+5. Tell the human to restart the Codex app and open a new Claude chat.
 
 ## B. Install on a new computer ("install this system on this computer")
 
@@ -56,7 +57,8 @@ Copy `global/machine-profiles/_TEMPLATE.md` to `global/machine-profiles/<short-n
 ### B6. Verify
 1. Open a **new** chat in each app, in an unrelated folder, and ask: "What are the laptop safety rules?" It should answer from the installed rules.
 2. In Claude, ask it to run the harmless `curl --version`. It must be **blocked**.
-3. Optionally, run a small pilot project with auto-relay (see README §2) to confirm both alarms work on this computer.
+3. Run `<python> -B install/test_tools.py`. Every line must say PASS. A SKIP means a library is missing in this computer's Python: record that in the machine profile, and never install it.
+4. Optionally, run a small pilot project with auto-relay (see README §2) to confirm both alarms work on this computer.
 
 Record anything learned in the machine profile, and add a line to `CHANGELOG.md`.
 
@@ -69,7 +71,8 @@ Record anything learned in the machine profile, and add a line to `CHANGELOG.md`
 
 The installed rules (section 4) say when to offer this: once a month, at most once per conversation, never during an unattended turn. Also offer it whenever part of the profile turns out to be wrong.
 
-1. Run the **read-only** check: `<python> -B install/check_machine.py --profile <profile>`. It looks at the approved Python and its libraries, the command-line tools, which AI apps are present, Claude's organisation policy, and the install state. It changes nothing.
+1. Run the **read-only** check: `<python> -B install/check_machine.py --profile <profile>`. It looks at the approved Python and its libraries, the command-line tools, which AI apps are present, Claude's organisation policy, the install state, whether the Python named in the project permission list exists, and whether the project tools still work (it runs `install/test_tools.py`, in memory). It changes nothing.
+   - If the self-test shows a FAIL or SKIP (for example after a Codex update changed its Python), tell the human which tool is affected. Don't install anything, and don't start a new project until it's sorted out.
 2. Compare the report with `global/machine-profiles/<profile>.md`. Tell the human in plain words what has changed, if anything: for example "Codex's Python now also has X" or "the Claude desktop app is no longer installed".
    - Facts only the human knows (company rules, which apps are allowed) aren't detected. Ask one short question: "Has anything changed in what your company allows?"
 3. **With the human's yes:**

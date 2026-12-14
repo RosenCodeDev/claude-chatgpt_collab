@@ -16,6 +16,10 @@ What it touches (anything it changes is first backed up to ~/.collab-install-bac
   ~/.codex/rules/collab-safety.rules           copied
   ~/.claude/skills/new-collab-project/SKILL.md copied, with the master folder path filled in
   ~/.codex/skills/new-collab-project/SKILL.md  copied, with the master folder path filled in
+
+All or nothing: every new file is worked out first, and nothing is written if any of them can't be (a settings
+file that isn't valid, a managed block that has lost its END line, a file that is locked). Each file is written
+to a temporary file next to it and then swapped in, so a crash can't leave a half-written file.
 """
 import argparse
 import datetime
@@ -32,9 +36,23 @@ END = "<!-- END claude-chatgpt_collab -->"
 BACKUP_ROOT = os.path.join(HOME, ".collab-install-backups")
 
 
+class Stop(Exception):
+    """Something makes a safe install impossible. Raised before anything is written."""
+
+
+def short(path):
+    rel = os.path.relpath(path, HOME)
+    return path.replace("\\", "/") if rel.startswith("..") else "~/" + rel.replace("\\", "/")
+
+
 def read(path):
-    with open(path, encoding="utf-8-sig") as fh:
-        return fh.read()
+    try:
+        with open(path, encoding="utf-8-sig") as fh:
+            return fh.read()
+    except UnicodeDecodeError:
+        raise Stop("%s is not saved as UTF-8 text, so it can't be merged safely. Save it as UTF-8, then run this again." % short(path))
+    except OSError as e:
+        raise Stop("cannot read %s (%s)" % (short(path), e.strerror or e))
 
 
 def version():
@@ -62,32 +80,57 @@ def global_block(profile):
     return "\n".join(parts) + "\n"
 
 
-def strip_block(text):
-    """Return text with our managed block removed (and whether one was found)."""
-    b = text.find(BEGIN)
-    if b < 0:
-        return text, False
-    e = text.find(END, b)
-    e = len(text) if e < 0 else e + len(END)
-    before, after = text[:b].strip("\n"), text[e:].strip("\n")
-    rest = "\n\n".join(x for x in (before, after) if x.strip())
-    return (rest + "\n") if rest else "", True
+def strip_block(text, path=""):
+    """Return text with our managed block(s) removed, and whether one was found.
+    A block without its END line is never guessed at: the text below it may be the user's own."""
+    found = False
+    while True:
+        b = text.find(BEGIN)
+        if b < 0:
+            return text, found
+        e = text.find(END, b)
+        if e < 0:
+            raise Stop("the managed block in %s has lost its last line (%s), so its end can't be told apart from your own "
+                       "text below it. Put that line back at the end of the block, or delete the whole block by hand, "
+                       "then run this again." % (short(path) if path else "the file", END))
+        found = True
+        before, after = text[:b].strip("\n"), text[e + len(END):].strip("\n")
+        rest = "\n\n".join(x for x in (before, after) if x.strip())
+        text = (rest + "\n") if rest else ""
 
 
 def merged_md(path, block):
     old = read(path) if os.path.exists(path) else ""
-    rest, _ = strip_block(old)
+    rest, _ = strip_block(old, path)
     rest = rest.strip("\n")
     return block + ("\n" + rest + "\n" if rest else "")
 
 
 def deny_rules():
-    return json.loads(read(os.path.join(MASTER, "global", "claude-deny-rules.json")))["permissions"]["deny"]
+    src = os.path.join(MASTER, "global", "claude-deny-rules.json")
+    try:
+        rules = json.loads(read(src))["permissions"]["deny"]
+    except (ValueError, KeyError, TypeError) as e:
+        raise Stop("the master file global/claude-deny-rules.json is not valid (%s)" % e)
+    if not isinstance(rules, list) or not all(isinstance(r, str) for r in rules):
+        raise Stop("the master file global/claude-deny-rules.json must hold a list of text rules")
+    if len(set(rules)) != len(rules):
+        raise Stop("global/claude-deny-rules.json lists a rule twice: %s" % ", ".join(sorted({r for r in rules if rules.count(r) > 1})))
+    return rules
 
 
 def merged_settings(path, remove=False):
-    data = json.loads(read(path)) if os.path.exists(path) and read(path).strip() else {}
-    perms = data.setdefault("permissions", {})
+    raw = read(path) if os.path.exists(path) else ""
+    try:
+        data = json.loads(raw) if raw.strip() else {}
+    except ValueError as e:
+        raise Stop("%s is not valid JSON (%s), so the blocking rules can't be merged into it. Repair or restore that "
+                   "file first, then run this again." % (short(path), e))
+    perms = data.get("permissions", {}) if isinstance(data, dict) else None
+    if not isinstance(perms, dict) or not isinstance(perms.get("deny", []), list):
+        raise Stop("%s doesn't have the usual layout (\"permissions\": {\"deny\": [...]}), so it was left alone. "
+                   "Repair or restore that file first." % short(path))
+    data["permissions"] = perms
     deny = perms.get("deny", [])
     ours = deny_rules()
     if remove:
@@ -104,7 +147,7 @@ def merged_settings(path, remove=False):
 
 
 def targets(profile):
-    """(destination, new content or None for 'remove on uninstall', kind)."""
+    """(destination, function that returns the new content, kind)."""
     skill = fill(read(os.path.join(MASTER, "skills", "new-collab-project", "SKILL.md")))
     block = global_block(profile)
     return [
@@ -123,94 +166,161 @@ def backup(path, stamp):
         return
     rel = os.path.relpath(path, HOME)
     dest = os.path.join(BACKUP_ROOT, stamp, rel)
-    os.makedirs(os.path.dirname(dest), exist_ok=True)
-    shutil.copy2(path, dest)
+    try:
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        shutil.copy2(path, dest)
+    except OSError as e:
+        raise Stop("could not back up %s (%s), so it was not changed" % (short(path), e.strerror or e))
+
+
+def writable(path):
+    """Stop early if a file we are about to change is locked or read-only (nothing is written by this test)."""
+    if os.path.exists(path):
+        try:
+            with open(path, "a", encoding="utf-8"):
+                pass
+        except OSError as e:
+            raise Stop("%s can't be written (%s). Close the program that has it open, then run this again."
+                       % (short(path), e.strerror or e))
 
 
 def write(path, text):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(text)
-
-
-def short(path):
-    return "~/" + os.path.relpath(path, HOME).replace("\\", "/")
-
-
-def main():
-    ap = argparse.ArgumentParser(description="Install the collab system's global files for this user.")
-    ap.add_argument("--profile", default="work-laptop-windows", help="machine profile name in global/machine-profiles/")
-    ap.add_argument("--dry-run", action="store_true", help="show what would change; change nothing")
-    ap.add_argument("--check", action="store_true", help="report install state; change nothing")
-    ap.add_argument("--uninstall", action="store_true", help="remove what this script added")
-    a = ap.parse_args()
-    sys.stdout.reconfigure(encoding="utf-8")
-
-    if not os.path.exists(os.path.join(MASTER, "global", "machine-profiles", a.profile + ".md")):
-        sys.exit("no such profile: global/machine-profiles/%s.md" % a.profile)
-    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    changed = 0
-    print("master folder: %s (v%s), profile: %s" % (MASTER_FWD, version(), a.profile))
-
-    for path, make, kind in targets(a.profile):
-        exists = os.path.exists(path)
-        current = read(path) if exists else None
-        if a.uninstall:
-            if not exists:
-                print("  absent      %s" % short(path))
-                continue
-            if kind == "block":
-                new, found = strip_block(current)
-                if not found:
-                    print("  not ours    %s (no managed block; left alone)" % short(path))
-                    continue
-                if not new.strip():
-                    new = None  # the file held only our block: delete it
-            elif kind == "settings":
-                new = merged_settings(path, remove=True)
-            else:
-                new = None
-            if a.dry_run:
-                print("  would %s %s" % ("delete" if new is None else "clean ", short(path)))
-                continue
-            backup(path, stamp)
-            if new is None:
-                os.remove(path)
-                if os.path.basename(path) == "SKILL.md" and not os.listdir(os.path.dirname(path)):
-                    os.rmdir(os.path.dirname(path))
-            else:
-                write(path, new)
-            changed += 1
-            print("  %s %s" % ("deleted" if new is None else "cleaned", short(path)))
-            continue
-
-        new = make(path)
-        if kind == "block" and current is not None:
-            # compare ignoring the install date line, so --check doesn't report a same-version re-install as outdated
-            same = strip_date(current) == strip_date(new)
-        else:
-            same = current == new
-        state = "up to date" if same else ("outdated" if exists else "missing")
-        if a.check or a.dry_run:
-            print("  %-10s  %s" % (state, short(path)))
-            continue
-        if same:
-            print("  unchanged   %s" % short(path))
-            continue
-        backup(path, stamp)
-        write(path, new)
-        changed += 1
-        print("  %s %s" % ("updated  " if exists else "installed", short(path)))
-
-    if not (a.check or a.dry_run):
-        print("done: %d file(s) changed%s" % (changed, (", backups in " + short(os.path.join(BACKUP_ROOT, stamp))) if changed and os.path.isdir(os.path.join(BACKUP_ROOT, stamp)) else ""))
-        if changed:
-            print("Restart the Codex app and open a new Claude chat so they load the new global files.")
+    """Write through a temporary file next to the target, then swap it in, then read it back."""
+    tmp = path + ".collab-tmp"
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+        os.replace(tmp, path)
+    except OSError as e:
+        if os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+        raise Stop("could not write %s (%s)" % (short(path), e.strerror or e))
+    with open(path, encoding="utf-8", newline="") as fh:
+        if fh.read() != text:
+            raise Stop("%s does not read back as written; restore it from the backup" % short(path))
 
 
 def strip_date(text):
     return "\n".join(l for l in text.splitlines() if not l.startswith("Installed from `"))
 
 
+def plan(profile, uninstall):
+    """Work out every change before anything is written. Returns a list of dicts."""
+    steps = []
+    for path, make, kind in targets(profile):
+        exists = os.path.exists(path)
+        current = read(path) if exists else None
+        step = {"path": path, "exists": exists, "kind": kind, "new": None, "note": None, "act": False}
+        if uninstall:
+            if not exists:
+                step["note"] = "absent"
+            elif kind == "block":
+                new, found = strip_block(current, path)
+                if not found:
+                    step["note"] = "not ours"
+                else:
+                    step["act"], step["new"] = True, (new if new.strip() else None)  # only our block: delete the file
+            elif kind == "settings":
+                new = merged_settings(path, remove=True)
+                step["act"], step["new"] = new != current, new
+                if not step["act"]:
+                    step["note"] = "clean"
+            else:
+                step["act"] = True
+        else:
+            new = make(path)
+            if kind == "block" and current is not None:
+                # compare ignoring the install date line, so --check doesn't report a same-version re-install as outdated
+                same = strip_date(current) == strip_date(new)
+            else:
+                same = current == new
+            step["new"], step["act"] = new, not same
+            step["note"] = "up to date" if same else ("outdated" if exists else "missing")
+        steps.append(step)
+    return steps
+
+
+def run(a):
+    if not os.path.exists(os.path.join(MASTER, "global", "machine-profiles", a.profile + ".md")):
+        raise Stop("no such profile: global/machine-profiles/%s.md" % a.profile)
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    print("master folder: %s (v%s), profile: %s" % (MASTER_FWD, version(), a.profile))
+    try:
+        steps = plan(a.profile, a.uninstall)
+    except Stop as e:
+        raise Stop("%s Nothing was changed." % e)
+
+    if a.uninstall:
+        for s in steps:
+            if not s["act"]:
+                print("  %-11s %s%s" % (s["note"], short(s["path"]),
+                                        " (no managed block; left alone)" if s["note"] == "not ours" else ""))
+            elif a.dry_run:
+                print("  would %s %s" % ("delete" if s["new"] is None else "clean ", short(s["path"])))
+        if a.dry_run:
+            return 0
+    elif a.check or a.dry_run:
+        for s in steps:
+            print("  %-10s  %s" % (s["note"], short(s["path"])))
+        return 0
+    else:
+        for s in steps:
+            if not s["act"]:
+                print("  unchanged   %s" % short(s["path"]))
+
+    todo = [s for s in steps if s["act"]]
+    try:
+        for s in todo:
+            writable(s["path"])
+        for s in todo:
+            backup(s["path"], stamp)
+    except Stop as e:
+        raise Stop("%s Nothing was changed." % e)
+    done = []
+    try:
+        for s in todo:
+            path = s["path"]
+            if s["new"] is None:
+                os.remove(path)
+                if os.path.basename(path) == "SKILL.md" and not os.listdir(os.path.dirname(path)):
+                    os.rmdir(os.path.dirname(path))
+                word = "deleted"
+            else:
+                write(path, s["new"])
+                word = "cleaned" if a.uninstall else ("updated  " if s["exists"] else "installed")
+            done.append(path)
+            print("  %s %s" % (word, short(path)))
+    except (Stop, OSError) as e:
+        left = [short(s["path"]) for s in todo if s["path"] not in done]
+        raise Stop("%s\n  already changed: %s\n  NOT changed: %s\n  Backups of the changed files are in %s. Fix the "
+                   "problem and run this again; it carries on where it stopped."
+                   % (e, ", ".join(short(p) for p in done) or "none", ", ".join(left), short(os.path.join(BACKUP_ROOT, stamp))))
+    has_backup = os.path.isdir(os.path.join(BACKUP_ROOT, stamp))
+    print("done: %d file(s) changed%s" % (len(done), (", backups in " + short(os.path.join(BACKUP_ROOT, stamp))) if done and has_backup else ""))
+    if done:
+        print("Restart the Codex app and open a new Claude chat so they load the new global files.")
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Install the collab system's global files for this user.")
+    ap.add_argument("--profile", default="work-laptop-windows", help="machine profile name in global/machine-profiles/")
+    ap.add_argument("--dry-run", action="store_true", help="show what would change; change nothing")
+    ap.add_argument("--check", action="store_true", help="report install state; change nothing")
+    ap.add_argument("--uninstall", action="store_true", help="remove what this script added")
+    a = ap.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        return run(a)
+    except Stop as e:
+        print("STOPPED: %s" % e)
+        return 1
+
+
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

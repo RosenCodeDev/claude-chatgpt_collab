@@ -17,6 +17,7 @@
       "Bash(shuf *)",
       "Bash(date *)",
       "Bash(mkdir *)",
+      "Bash(cp *)",
       "Bash(unzip -l *)",
       "Bash(unzip -p *)",
       "Bash(pdftotext *)",

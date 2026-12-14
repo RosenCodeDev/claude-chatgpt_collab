@@ -27,7 +27,7 @@ Each AI app wakes **itself** up every few minutes using its own built-in feature
 
 ## Each tick (when your alarm fires)
 
-Keep idle ticks cheap: **read only the top table of STATUS.md**, decide, and reply in one short line. Don't read other files unless you're taking a turn.
+Keep idle ticks cheap. Run `python -B _collab/tools/status_tool.py tick --me claude` (in Codex: `--me codex`). It reads only STATUS.md, does the clock arithmetic, and prints one `VERDICT:` line naming which case below applies. Act on that case and reply in one short line. If it prints `CANNOT DECIDE`, or the script can't run, **read only the top table of STATUS.md** and apply the cases yourself. Don't read other files unless you're taking a turn.
 
 1. **Auto-relay is OFF or PAUSED** → remove your alarm. Reply in one line, for example "Relay paused by the human; my alarm is off." Stop.
 2. **Whose turn is `HUMAN REVIEW` or starts with `HUMAN`** → remove your alarm. Reply "Waiting for the human: <reason>; my alarm is off." Stop.

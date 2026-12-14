@@ -1,78 +1,230 @@
 """items_tool.py: checks for the master item list (a CSV), READ-ONLY on its inputs and with no network.
 
-Both roles use it, so completeness, change detection and disagreement-finding are done by a script over EVERY
-item, not by an agent reading hundreds of rows. Standard library only. Run with the approved Python and -B:
+Both roles use it, so completeness, sampling, change detection and disagreement-finding are done by a script
+over EVERY item, not by an agent reading hundreds of rows. Standard library only. Run with the approved Python
+and -B:
 
   python -B items_tool.py check   items.csv [--expected expected.txt] [--require col1,col2]
-        Problems: missing or duplicate ids, blank required fields, confidence not High/Medium/Low, and (with
-        --expected, one id per line) expected items that are missing or extra. Prints counts per confidence.
-        Exit code 1 if anything is wrong.
-  python -B items_tool.py merge   out.csv batch-01.csv batch-02.csv ...
+        Problems: missing or duplicate ids, blank required fields, placeholder evidence, confidence not
+        High/Medium/Low, rows with too many or too few cells, and (with --expected, one id per line) expected
+        items that are missing or extra. Prints counts per confidence. Exit code 1 if anything is wrong.
+  python -B items_tool.py merge   out.csv batch-01.csv batch-02.csv ...      (or "raw/cp1-batch-*.csv")
         Joins batch files that have the same columns into one list (out.csv must not be one of the inputs).
   python -B items_tool.py list    items.csv [--confidence High]
-        Prints the ids (optionally of one confidence level), one per line, e.g. to draw a sample with shuf.
+        Prints the ids (optionally of one confidence level), one per line.
+  python -B items_tool.py sample  items.csv --out sample.txt [--pct 10] [--min 10] [--all] [--seed N]
+        Draws the sample to check blind: EVERY item that is not High, plus --pct percent of the High items
+        but at least --min (all of them if there are fewer). --all takes every item (a pilot). Writes the ids
+        to --out with the rule and the random seed, so the draw can be repeated and audited.
   python -B items_tool.py diff    old.csv new.csv [--ignore changed_in_round]
         Lists every item added, removed or changed between two versions, and which columns changed.
-  python -B items_tool.py compare answers.csv checks.csv --fields result[,col2...] [--out disagreements.csv]
-        For every id in checks.csv, compares the named fields with answers.csv and lists the disagreements.
-        Text is compared ignoring case and extra spaces; numbers are compared as numbers (1,000 = 1000).
+  python -B items_tool.py compare answers.csv checks.csv [more-checks.csv ...] --fields result[,col2...]
+                                  [--expected sample.txt] [--out disagreements.csv] [--referee-out referee.csv]
+        For every id in the checks files, compares the named fields with answers.csv and lists the
+        disagreements. --expected: also lists every sampled id that NO checker returned (NOT CHECKED).
+        --referee-out: writes the disagreements with the two answers labelled A and B in random order, and a
+        separate key file, so a referee cannot tell whose answer is whose. Exit code 1 if an item was not
+        checked or a checked id is not in the answers.
+        Text is compared ignoring case and extra spaces; numbers are compared as numbers (1,000 = 1000, and
+        the signs $ and % are ignored, so 12% = 12).
 
 The CSV must have a column "id". "check" also needs a column "confidence". Other columns are whatever the
-brief needs (for example: item, result, evidence, source, changed_in_round).
+brief needs (for example: item, result, evidence, source, changed_in_round). Write CSV files with Python's csv
+module (or quote every value that contains a comma), and save them as UTF-8.
 """
 import argparse
 import csv
+import datetime
+import glob
+import io
+import math
 import os
+import random
 import re
+import secrets
 import sys
+import unicodedata
 
 LEVELS = ("High", "Medium", "Low")
+PLACEHOLDERS = {"-", "--", "n/a", "na", "none", "tbd", "todo", "?", "??", "...", "…", "null", "x"}
+TRANS = str.maketrans({"−": "-", "–": "-", "—": "-", "‘": "'", "’": "'",
+                       "“": '"', "”": '"', " ": " "})
 
 
-def read(path):
-    with open(path, encoding="utf-8-sig", newline="") as fh:
-        r = csv.DictReader(fh)
-        rows = list(r)
-        cols = r.fieldnames or []
-    if "id" not in cols:
-        sys.exit("%s: no column named 'id' (columns: %s)" % (path, ", ".join(cols)))
-    return cols, rows
+def die(msg):
+    sys.exit("ERROR: " + msg)
 
 
-def by_id(rows):
-    out = {}
+def warn(msg):
+    print("WARNING: " + msg)
+
+
+# ---------------------------------------------------------------- reading and writing (tests replace these)
+def read_bytes(path):
+    try:
+        with open(path, "rb") as fh:
+            return fh.read()
+    except OSError as e:
+        die("cannot open %s (%s)" % (path, e.strerror or e))
+
+
+def write_text(path, text):
+    try:
+        with open(path, "w", encoding="utf-8", newline="") as fh:
+            fh.write(text)
+    except PermissionError:
+        die("cannot write %s: it is open in another program, or read-only. Close it and run again." % path)
+    except OSError as e:
+        die("cannot write %s (%s)" % (path, e.strerror or e))
+
+
+def read_text(path):
+    """UTF-8 (with or without BOM), UTF-16 with a BOM, otherwise Windows-1252 with a warning."""
+    raw = read_bytes(path)
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        warn("%s is saved as UTF-16 (PowerShell does that); it was read anyway. Save CSV files as UTF-8." % path)
+        return raw.decode("utf-16", "replace")
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        warn("%s is not UTF-8; it was read as Windows-1252. Check accented characters, and save as UTF-8." % path)
+        return raw.decode("cp1252", "replace")
+
+
+def to_csv(header, rows):
+    buf = io.StringIO(newline="")
+    w = csv.writer(buf, lineterminator="\r\n")
+    w.writerow(header)
     for row in rows:
+        w.writerow([row.get(c, "") for c in header])
+    return buf.getvalue()
+
+
+class Table:
+    """One CSV file: cols, rows (dicts), the line each row starts on, and the rows with a wrong cell count."""
+
+    def __init__(self, path):
+        self.path, self.cols, self.rows, self.lines, self.bad = path, [], [], [], []
+        rdr = csv.reader(io.StringIO(read_text(path), newline=""))
+        header = None
+        try:
+            for cells in rdr:
+                if not any(c.strip() for c in cells):
+                    continue  # blank line
+                if header is None:
+                    if cells[0].startswith("#TYPE"):
+                        continue  # PowerShell Export-Csv type line
+                    header = [c.strip() for c in cells]
+                    continue
+                if len(cells) != len(header):
+                    self.bad.append((rdr.line_num, len(cells)))
+                row = dict(zip(header, cells))
+                for h in header[len(cells):]:
+                    row[h] = ""
+                self.rows.append(row)
+                self.lines.append(rdr.line_num)
+        except csv.Error as e:
+            die("%s, line %d: not valid CSV (%s). Write CSV files with Python's csv module." % (path, rdr.line_num, e))
+        self.cols = header or []
+        if "id" not in self.cols:
+            near = [c for c in self.cols if c.strip().casefold() == "id"]
+            die("%s: no column named 'id'%s (columns: %s)"
+                % (path, " (found '%s'; it must be written exactly 'id')" % near[0] if near else "",
+                   ", ".join(self.cols) or "none"))
+
+    def ids(self):
+        return [(r.get("id") or "").strip() for r in self.rows]
+
+    def bad_text(self):
+        return "; ".join("line %d has %d cell(s), the header has %d" % (ln_, n, len(self.cols)) for ln_, n in self.bad)
+
+    def dup_ids(self):
+        seen, dups = set(), []
+        for i in self.ids():
+            if i and i in seen and i not in dups:
+                dups.append(i)
+            seen.add(i)
+        return dups
+
+
+def by_id(table):
+    out = {}
+    for row in table.rows:
         out.setdefault((row.get("id") or "").strip(), row)
     return out
 
 
+def read_ids(path):
+    """An id list: one id per line; blank lines and lines starting with # are skipped."""
+    return [x.strip() for x in read_text(path).splitlines() if x.strip() and not x.lstrip().startswith("#")]
+
+
+def expand(paths):
+    """Expand * and ? patterns ourselves, because PowerShell does not."""
+    out = []
+    for p in paths:
+        if any(ch in p for ch in "*?["):
+            hits = sorted(glob.glob(p))
+            if not hits:
+                die("no file matches %s" % p)
+            out += hits
+        else:
+            out.append(p)
+    return out
+
+
 def norm(v):
-    v = re.sub(r"\s+", " ", (v or "").strip()).casefold()
+    v = unicodedata.normalize("NFKC", v or "").translate(TRANS)
+    v = re.sub(r"\s+", " ", v.strip()).casefold()
     n = re.sub(r"[,$%\s]", "", v)
-    try:
-        return ("num", float(n))
-    except ValueError:
-        return ("text", v)
+    if re.fullmatch(r"[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?", n):
+        f = float(n)
+        if math.isfinite(f):
+            return ("num", f)
+    return ("text", v)
 
 
+def loose(i):
+    """An id with the differences that usually don't matter removed (used only for hints, never for matching)."""
+    i = unicodedata.normalize("NFKC", i or "").translate(TRANS).replace("\\", "/")
+    i = re.sub(r"\s+", " ", i.strip()).casefold()
+    return i[2:] if i.startswith("./") else i
+
+
+def near_misses(missing, extra):
+    table = {}
+    for e in extra:
+        table.setdefault(loose(e), e)
+    return [(m, table[loose(m)]) for m in missing if loose(m) in table]
+
+
+# ---------------------------------------------------------------- check
 def cmd_check(a):
-    cols, rows = read(a.file)
+    t = Table(a.file)
+    cols, rows = t.cols, t.rows
     problems = []
     if "confidence" not in cols:
         problems.append("no column named 'confidence'")
+    for c in sorted({c for c in cols if cols.count(c) > 1}):
+        problems.append("the column name '%s' appears more than once in the header" % (c or "(blank)"))
     required = ["id"] + [c for c in ("confidence", "evidence") if c in cols]
     required += [c.strip() for c in (a.require or "").split(",") if c.strip()]
     for c in required:
         if c not in cols:
             problems.append("required column missing: %s" % c)
+    for ln_, n in t.bad:
+        problems.append("line %d: %d cell(s), but the header has %d. A comma inside a value that isn't in quotes? "
+                        "Re-save this file with Python's csv module." % (ln_, n, len(cols)))
     seen, counts = {}, {k: 0 for k in LEVELS}
-    for n, row in enumerate(rows, start=2):  # row 1 is the header
+    for n, row in zip(t.lines, rows):
         i = (row.get("id") or "").strip()
         if i:
             seen.setdefault(i, []).append(n)
         for c in required:
             if c in cols and not (row.get(c) or "").strip():
                 problems.append("line %d (id %s): blank %s" % (n, i or "?", c))
+        if "evidence" in cols and (row.get("evidence") or "").strip().casefold() in PLACEHOLDERS:
+            problems.append("line %d (id %s): evidence is only a placeholder ('%s')" % (n, i or "?", row["evidence"].strip()))
         if "confidence" in cols:
             conf = (row.get("confidence") or "").strip()
             if conf in counts:
@@ -83,15 +235,21 @@ def cmd_check(a):
         if len(lines) > 1:
             problems.append("duplicate id %s on lines %s" % (i, ", ".join(map(str, lines))))
     if a.expected:
-        with open(a.expected, encoding="utf-8-sig") as fh:
-            exp = [x.strip() for x in fh if x.strip() and not x.lstrip().startswith("#")]
-        missing = [x for x in exp if x not in seen]
-        extra = [x for x in seen if x not in set(exp)]
+        exp = read_ids(a.expected)
+        exp_set = set(exp)
+        if len(exp_set) != len(exp):
+            dups = sorted({x for x in exp if exp.count(x) > 1})
+            problems.append("%d id(s) appear more than once in the expected list: %s" % (len(dups), ", ".join(dups)))
+        missing = [x for x in dict.fromkeys(exp) if x not in seen]
+        extra = [x for x in seen if x not in exp_set]
         if missing:
             problems.append("%d expected item(s) missing: %s" % (len(missing), ", ".join(missing)))
         if extra:
             problems.append("%d item(s) not in the expected list: %s" % (len(extra), ", ".join(extra)))
-        print("expected items: %d" % len(exp))
+        for m, e in near_misses(missing, extra):
+            problems.append("probably the same item written differently: expected '%s', the list has '%s' "
+                            "(ids must match exactly: same slashes, capitals and spaces)" % (m, e))
+        print("expected items: %d" % len(exp_set))
     print("items: %d (unique ids %d) | High %d · Medium %d · Low %d"
           % (len(rows), len(seen), counts["High"], counts["Medium"], counts["Low"]))
     if problems:
@@ -103,40 +261,93 @@ def cmd_check(a):
     return 0
 
 
+# ---------------------------------------------------------------- merge
 def cmd_merge(a):
+    inputs = expand(a.inputs)
     out = os.path.abspath(a.out)
-    if any(os.path.abspath(p) == out for p in a.inputs):
-        sys.exit("the output file must not be one of the inputs")
+    if any(os.path.abspath(p) == out for p in inputs):
+        die("the output file must not be one of the inputs")
     header, allrows = None, []
-    for p in a.inputs:
-        cols, rows = read(p)
+    for p in inputs:
+        t = Table(p)
+        if t.bad:
+            die("%s has rows with the wrong number of cells (%s). Nothing was written. Have that batch saved "
+                "again with Python's csv module; raw files are not edited by hand." % (p, t.bad_text()))
         if header is None:
-            header = cols
-        elif cols != header:
-            sys.exit("%s has different columns from %s:\n  %s\n  %s" % (p, a.inputs[0], cols, header))
-        allrows += rows
-    with open(out, "w", encoding="utf-8", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=header)
-        w.writeheader()
-        w.writerows(allrows)
-    print("merged %d file(s), %d row(s) -> %s (run 'check' on it next)" % (len(a.inputs), len(allrows), a.out))
+            header = t.cols
+        elif set(t.cols) != set(header) or len(t.cols) != len(header):
+            die("%s has different columns from %s. Nothing was written.\n  only in %s: %s\n  only in %s: %s"
+                % (p, inputs[0], p, ", ".join(c for c in t.cols if c not in header) or "-",
+                   inputs[0], ", ".join(c for c in header if c not in t.cols) or "-"))
+        allrows += t.rows
+    write_text(a.out, to_csv(header, allrows))
+    ids = [(r.get("id") or "").strip() for r in allrows]
+    dups = len(ids) - len(set(ids))
+    print("merged %d file(s), %d row(s) -> %s%s (run 'check' on it next)"
+          % (len(inputs), len(allrows), a.out, " | %d duplicate id(s)" % dups if dups else ""))
     return 0
 
 
+# ---------------------------------------------------------------- list and sample
 def cmd_list(a):
-    _, rows = read(a.file)
-    for row in rows:
+    t = Table(a.file)
+    for row in t.rows:
         if a.confidence and (row.get("confidence") or "").strip() != a.confidence:
             continue
         print((row.get("id") or "").strip())
     return 0
 
 
+def cmd_sample(a):
+    t = Table(a.file)
+    if t.bad:
+        warn("%s has rows with the wrong number of cells (%s). Run 'check' and fix them first." % (a.file, t.bad_text()))
+    if "confidence" not in t.cols and not a.all:
+        die("%s has no column named 'confidence' (use --all to take every item)" % a.file)
+    high, other, order = [], [], []
+    for row in t.rows:
+        i = (row.get("id") or "").strip()
+        if not i or i in order:
+            continue
+        order.append(i)
+        (high if (row.get("confidence") or "").strip() == "High" else other).append(i)
+    if any(i.startswith("#") for i in order):
+        warn("some ids start with '#'; id lists skip lines that start with '#', so those items cannot be sampled")
+    seed = a.seed if a.seed is not None else secrets.randbits(32)
+    if a.all:
+        chosen = set(order)
+        rule = "--all: every item (%d)" % len(order)
+        k = len(high)
+    else:
+        k = min(len(high), max(a.min, math.ceil(len(high) * a.pct / 100.0)))
+        chosen = set(other) | set(random.Random(seed).sample(sorted(high), k))
+        rule = ("every item that is not High (%d) + %g%% of the High items, at least %d -> %d of %d High"
+                % (len(other), a.pct, a.min, k, len(high)))
+    picked = [i for i in order if i in chosen]
+    again = "items_tool.py sample %s --out %s%s --seed %d" % (
+        a.file, a.out, " --all" if a.all else " --pct %g --min %d" % (a.pct, a.min), seed)
+    head = ["# sample drawn by items_tool.py from %s on %s" % (a.file, datetime.datetime.now().strftime("%Y-%m-%d %H:%M")),
+            "# rule: " + rule,
+            "# seed: %d   (to repeat this exact draw: %s)" % (seed, again),
+            "# items in this sample: %d" % len(picked)]
+    write_text(a.out, "\n".join(head + picked) + "\n")
+    print("sample: %d item(s) = %d not High + %d of %d High | seed %d -> %s"
+          % (len(picked), len(picked) - sum(1 for i in picked if i in set(high)), sum(1 for i in picked if i in set(high)),
+             len(high), seed, a.out))
+    return 0
+
+
+# ---------------------------------------------------------------- diff
 def cmd_diff(a):
-    c1, r1 = read(a.old)
-    c2, r2 = read(a.new)
+    t1, t2 = Table(a.old), Table(a.new)
+    for t in (t1, t2):
+        if t.bad:
+            warn("%s has rows with the wrong number of cells (%s); their values may be in the wrong columns" % (t.path, t.bad_text()))
+        if t.dup_ids():
+            warn("%s has duplicate ids (%s); only the first row of each is compared" % (t.path, ", ".join(t.dup_ids())))
+    c1, c2 = t1.cols, t2.cols
     ignore = {c.strip() for c in (a.ignore or "").split(",") if c.strip()}
-    o, n = by_id(r1), by_id(r2)
+    o, n = by_id(t1), by_id(t2)
     added = [i for i in n if i not in o]
     removed = [i for i in o if i not in n]
     changed = []
@@ -158,51 +369,115 @@ def cmd_diff(a):
     return 0
 
 
+# ---------------------------------------------------------------- compare
 def cmd_compare(a):
-    _, ans = read(a.answers)
-    _, chk = read(a.checks)
+    ans = Table(a.answers)
+    check_files = expand(a.checks)
+    checks = [Table(p) for p in check_files]
     fields = [f.strip() for f in a.fields.split(",") if f.strip()]
+    if not fields:
+        die("--fields needs at least one column name")
+    for t in [ans] + checks:
+        gone = [f for f in fields if f not in t.cols]
+        if gone:
+            die("column %s is not in %s (its columns: %s). Nothing was compared: check the spelling of --fields."
+                % (", ".join("'%s'" % g for g in gone), t.path, ", ".join(t.cols)))
+        if t.bad:
+            warn("%s has rows with the wrong number of cells (%s); their values may be in the wrong columns" % (t.path, t.bad_text()))
+    if ans.dup_ids():
+        warn("%s has duplicate ids (%s); only the first row of each is compared" % (ans.path, ", ".join(ans.dup_ids())))
     A = by_id(ans)
-    dis, agree, notfound = [], 0, []
-    for row in chk:
-        i = (row.get("id") or "").strip()
-        if i not in A:
-            notfound.append(i)
-            continue
-        diffs = [f for f in fields if norm(A[i].get(f)) != norm(row.get(f))]
-        if diffs:
+    many = len(checks) > 1
+    dis, agree, notfound, checked = [], 0, [], []
+    for t in checks:
+        tag = os.path.basename(t.path)
+        for row in t.rows:
+            i = (row.get("id") or "").strip()
+            if not i:
+                continue
+            if i not in A:
+                notfound.append((i, tag))
+                continue
+            checked.append(i)
+            diffs = [f for f in fields if norm(A[i].get(f)) != norm(row.get(f))]
             for f in diffs:
-                dis.append({"id": i, "field": f, "answer": A[i].get(f, ""), "check": row.get(f, "")})
-        else:
-            agree += 1
+                dis.append({"id": i, "field": f, "answer": A[i].get(f, ""), "check": row.get(f, ""), "check_file": tag})
+            if not diffs:
+                agree += 1
     for d in dis:
-        print("DISAGREE %s [%s]: answer=%r | check=%r" % (d["id"], d["field"], d["answer"], d["check"]))
-    for i in notfound:
-        print("NOT IN ANSWERS %s" % i)
+        print("DISAGREE %s [%s]: answer=%r | check=%r%s"
+              % (d["id"], d["field"], d["answer"], d["check"], " (%s)" % d["check_file"] if many else ""))
+    for i, tag in notfound:
+        print("NOT IN ANSWERS %s%s" % (i, " (%s)" % tag if many else ""))
+    for m, e in near_misses([i for i, _ in notfound], list(A)):
+        print("  hint: '%s' is probably '%s' written differently (ids must match exactly)" % (m, e))
+    checked_set, dis_ids = set(checked), {d["id"] for d in dis}
+    not_checked = []
+    if a.expected:
+        exp = list(dict.fromkeys(read_ids(a.expected)))
+        not_checked = [i for i in exp if i not in checked_set]
+        for i in not_checked:
+            print("NOT CHECKED %s" % i)
+        outside = [i for i in checked_set if i not in set(exp)]
+        print("sample: %d id(s) in %s · %d checked · %d NOT CHECKED%s"
+              % (len(exp), a.expected, len(exp) - len(not_checked), len(not_checked),
+                 " · %d checked id(s) are not in the sample" % len(outside) if outside else ""))
     print("summary: %d checked · %d agree · %d item(s) disagree · %d not in answers"
-          % (len(chk), agree, len({d['id'] for d in dis}), len(notfound)))
+          % (len(checked) + len(notfound), agree, len(dis_ids), len(notfound)))
+    if "confidence" in ans.cols and checked_set:
+        per = {}
+        for i in checked_set:
+            lvl = (A[i].get("confidence") or "").strip() or "(none)"
+            c = per.setdefault(lvl, [0, 0])
+            c[0] += 1
+            c[1] += i in dis_ids
+        order = [k for k in LEVELS if k in per] + sorted(k for k in per if k not in LEVELS)
+        print("by confidence of the answer: " + " · ".join("%s %d checked, %d disagree" % (k, per[k][0], per[k][1]) for k in order)
+              + "  (a disagreement is not yet an error: settle each one first, PROTOCOL §3)")
     if a.out:
-        with open(a.out, "w", encoding="utf-8", newline="") as fh:
-            w = csv.DictWriter(fh, fieldnames=["id", "field", "answer", "check"])
-            w.writeheader()
-            w.writerows(dis)
+        write_text(a.out, to_csv(["id", "field", "answer", "check", "check_file"], dis))
         print("disagreements written to %s" % a.out)
+    if a.referee_out:
+        seed = a.seed if a.seed is not None else secrets.randbits(32)
+        rng = random.Random(seed)
+        ref, key = [], []
+        for d in dis:
+            flip = rng.random() < 0.5
+            first, second = ("check", "answer") if flip else ("answer", "check")
+            ref.append({"id": d["id"], "field": d["field"], "A": d[first], "B": d[second]})
+            key.append({"id": d["id"], "field": d["field"], "A_is": first, "B_is": second, "check_file": d["check_file"]})
+        root, ext = os.path.splitext(a.referee_out)
+        key_path = root + "-key" + (ext or ".csv")
+        write_text(a.referee_out, to_csv(["id", "field", "A", "B"], ref))
+        write_text(key_path, to_csv(["id", "field", "A_is", "B_is", "check_file"], key))
+        print("referee file written to %s (%d row(s); give ONLY this file to the referees)" % (a.referee_out, len(ref)))
+        print("key written to %s (which answer is A and which is B; never show it to a referee) | seed %d" % (key_path, seed))
+    if not_checked or notfound:
+        print("PROBLEMS: %d item(s) not checked, %d checked id(s) not in the answers. The blind check is not complete."
+              % (len(not_checked), len(notfound)))
+        return 1
     return 0
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser(description="Checks for the master item list (read-only on inputs, no network).")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("check"); p.add_argument("file"); p.add_argument("--expected"); p.add_argument("--require")
     p = sub.add_parser("merge"); p.add_argument("out"); p.add_argument("inputs", nargs="+")
     p = sub.add_parser("list"); p.add_argument("file"); p.add_argument("--confidence", choices=LEVELS)
+    p = sub.add_parser("sample"); p.add_argument("file"); p.add_argument("--out", required=True)
+    p.add_argument("--pct", type=float, default=10.0); p.add_argument("--min", type=int, default=10)
+    p.add_argument("--all", action="store_true"); p.add_argument("--seed", type=int)
     p = sub.add_parser("diff"); p.add_argument("old"); p.add_argument("new"); p.add_argument("--ignore", default="changed_in_round")
-    p = sub.add_parser("compare"); p.add_argument("answers"); p.add_argument("checks")
-    p.add_argument("--fields", required=True); p.add_argument("--out")
-    a = ap.parse_args()
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.exit({"check": cmd_check, "merge": cmd_merge, "list": cmd_list, "diff": cmd_diff, "compare": cmd_compare}[a.cmd](a))
+    p = sub.add_parser("compare"); p.add_argument("answers"); p.add_argument("checks", nargs="+")
+    p.add_argument("--fields", required=True); p.add_argument("--out"); p.add_argument("--expected")
+    p.add_argument("--referee-out"); p.add_argument("--seed", type=int)
+    a = ap.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    return {"check": cmd_check, "merge": cmd_merge, "list": cmd_list, "sample": cmd_sample,
+            "diff": cmd_diff, "compare": cmd_compare}[a.cmd](a)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

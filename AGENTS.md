@@ -30,5 +30,6 @@ This is the **master copy** of the collab system, not a project. Codex reads thi
 - Changes to the system itself (rules, template, tools):
   - edit the files here;
   - bump `VERSION`, and add a line to `CHANGELOG.md`;
+  - run `python -B install/test_tools.py` if a script in `project-template/_collab/tools/` changed (every line must say PASS);
   - re-run the installer if anything in `global/` or `skills/` changed;
   - commit and push only if the human asks.

@@ -21,7 +21,7 @@ MASTER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.path.expanduser("~")
 LOCAL = os.environ.get("LOCALAPPDATA", "")
 LIBS = ["numpy", "pandas", "PIL", "lxml", "docx", "pptx", "openpyxl", "reportlab", "pypdf", "pdfplumber", "matplotlib"]
-TOOLS = ["git", "unzip", "md5sum", "shuf", "antiword", "pdftotext", "sed", "awk"]
+TOOLS = ["git", "unzip", "md5sum", "antiword", "pdftotext", "sed", "awk", "diff"]
 
 
 def line(ok, text):
@@ -70,6 +70,26 @@ def main():
                 others.add(base)
     line(None, "other libraries present: " + (", ".join(sorted(others, key=str.lower)) or "none"))
 
+    print("\nPython named in the project template's permission list (project-template/.claude/settings.json)")
+    try:
+        allow = json.load(open(os.path.join(MASTER, "project-template", ".claude", "settings.json"), encoding="utf-8"))["permissions"]["allow"]
+        named = [m.group(1) for m in (re.match(r"^Bash\((.+?python(?:\.exe)?) -B \*\)$", r) for r in allow) if m]
+    except (OSError, ValueError, KeyError) as e:
+        allow, named = [], []
+        line(False, "could not read it (%s)" % type(e).__name__)
+    if allow and not named:
+        line(False, "no rule of the form Bash(<python> -B *): Claude would ask before every script")
+    for n in named:
+        full = os.path.expanduser(n)
+        if not os.path.isfile(full):
+            line(False, "%s does not exist on this computer: Claude's unattended turns would stop at a prompt" % n)
+        else:
+            try:
+                same = os.path.samefile(full, sys.executable)
+            except OSError:
+                same = False
+            line(True if same else None, "%s exists%s" % (n, "" if same else " (but it is not the Python running this check)"))
+
     print("\nCommand-line tools found on PATH")
     for t in TOOLS:
         p = shutil.which(t)
@@ -113,6 +133,23 @@ def main():
             line(False, "%s: not installed" % f)
         else:
             line(m.group(1) == ver, "%s: v%s installed, master is v%s" % (f, m.group(1), ver))
+
+    print("\nSelf-test of the project tools (install/test_tools.py, in memory)")
+    try:
+        import contextlib
+        import io
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import test_tools
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = test_tools.main([])
+        out = buf.getvalue().splitlines()
+        for l in out:
+            if l.startswith(("FAIL", "SKIP", "        got:")):
+                print("      " + l[:300])
+        line(code == 0 and test_tools.RESULTS["SKIP"] == 0, next((l for l in reversed(out) if l.startswith("RESULT")), "no result line"))
+    except BaseException as e:  # the self-test must never break the check itself
+        line(False, "the self-test could not run (%s: %s)" % (type(e).__name__, e))
     print("\nNothing was changed.")
 
 

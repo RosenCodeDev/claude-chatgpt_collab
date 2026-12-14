@@ -1,6 +1,6 @@
 # Design notes: why it's built this way
 
-For the human and for future agents changing the system. Version 1.0.0, 2026-12-10.
+For the human and for future agents changing the system. First written for version 1.0.0 (2026-12-10); last updated for 1.6.0 (2026-12-14).
 
 ## The problem
 
@@ -61,6 +61,25 @@ The human's standard: no change may lower quality in normal cases. Token savings
 
 **Rejected:** checking Low items less often (the human decides them anyway). That would lower quality in a common case, because the checkers' views help the human decide.
 
+## Hardening the tools the process leans on (1.6.0), and why
+
+Both apps, and every producer, verifier, auditor and referee, read sources and compare answers with the **same scripts**. Two independent checkers can't catch what neither of them was shown, and a script that says "all agree" is believed. So a blind spot in a tool defeats the blind checks. An independent review tested each tool and read the process files of the first pilot; each row below was a failure reproduced on this laptop.
+
+| Rule | Problem it solves |
+|---|---|
+| The reader either reads each part of a file or names it in a `!!! NOT READ` / `!!! PARTIAL` line; such content is "unverified, not absent" (protocol §4) | PowerPoint charts and tables, Excel cell notes, hidden rows and tracked changes were skipped or garbled without a word, so "the source doesn't say" could be wrong for both sides at once. |
+| Excel dates, percentages and unusual number formats are shown with their meaning | A date read as `46096` and a share read as `0.125` invite wrong values and false disagreements. |
+| `compare` stops on an unknown column, lists sampled items nobody checked, and writes the referee file itself | A mistyped column name reported "all agree"; a checker that skipped an item wasn't noticed; hiding whose answer is whose depended on the agent remembering to. |
+| The sample is drawn by `items_tool.py sample`, with its seed recorded | `shuf` isn't available to Codex on Windows; the pilot's Reviewer wrote its own sampling code each round. |
+| `open_items.py` flags near-miss items and prints the stage gate | A Must-fix written as `#### R1.2` or in bold was invisible to the counts, so the gate could open with work still outstanding. |
+| `status_tool.py` checks the board and does the alarm's clock arithmetic | The board is the only link between the two apps and was written and read by hand. The pilot's log records a wrong hand-written time. |
+| Checker and referee briefs name the only files they may open | "Blind" rested on the checker not looking. The answers sit in the same folder tree. |
+| The Reviewer keeps the text of each deliverable and compares it between rounds | Fix rounds re-read the whole deliverable (190 KB in the pilot) and could still miss an unintended change elsewhere in the file. |
+| The installer works out everything first and writes through a temporary file | A settings file that wasn't valid stopped it halfway, and a damaged block marker could remove the human's own text. |
+| A self-test of the tools, run after every change and in the monthly check | The tools depend on libraries bundled with Codex, which Codex updates can change. |
+
+**Not changed, on purpose:** the auto-relay design, the intervals, the sampling percentages and the size of the rule files. The review found no real gain there. Old `.xls` files still show dates and percentages as stored numbers (the reader says so), and Word's automatic clause numbers are marked `[#]`, not reconstructed: neither can be made reliable with the approved tools.
+
 ## Options rejected, and why
 
 | Option | Why not |
@@ -72,10 +91,14 @@ The human's standard: no change may lower quality in normal cases. Token savings
 | Both AIs inside one app (a ChatGPT extension in VS Code) | It needs an install, and even then the two chat panels can't trigger each other. It doesn't solve the bottleneck. |
 | Everything in global settings, no per-project files | Each project needs its own status board, chat and log. Those are how the two tools talk to each other. |
 
-## Still to confirm in a pilot on this laptop
+## Confirmed in the first pilot (2026-12-10/11; Worker = Claude Code in VS Code, Reviewer = Codex)
 
-- That company policy doesn't block Claude's session loop. Cloud "routines" are blocked; the local loop appeared to be available.
-- That the Codex heartbeat fires while the app is minimized.
+- Company policy doesn't block Claude's session loop in VS Code: the alarm woke Claude for its turns.
+- The Codex heartbeat woke Codex for its turns.
+
+## Still to confirm on this laptop
+
+- That the session loop also works in the Code tab of the Claude desktop app. The pilot ran before that app was approved. Until it's confirmed, use VS Code for auto-relay.
 - That Codex loads `~/.codex/rules/collab-safety.rules`, and that its syntax is accepted. If Codex reports a rules error, delete that file; the written rules still apply.
 - Whether each app's subagents can save their own files (protocol §3). If they can't, the lead saves their output word for word, as before.
 - Whether Codex's built-in web search is switched on in its settings. If it isn't, Codex says so; it must not use the command line instead.

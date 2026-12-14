@@ -7,12 +7,12 @@ Whichever app the human starts with runs this kickoff. The human isn't technical
 Cover all of these. Skip anything the human has already told you.
 
 1. **Goal:** what should exist at the end, and who is it for?
-2. **Inputs:** which files or information should be used? Suggest copying them into `inputs/`. If they must stay where they are, record their full paths in the brief as read-only references.
+2. **Inputs:** which files or information should be used? Suggest copying them into `inputs/`. If they must stay where they are, record their full paths in the brief as read-only references, and read one of them now, in each app, while the human is there. A permission prompt then appears now, not in the middle of an unattended turn.
 3. **Deliverables:** what files should come out, in `deliverables/`, **in the human's chosen format**: Word, PDF, PowerPoint, Excel, markdown, or something else. Also ask about rough size or length, and any template or layout to follow.
    - Check each format against the machine profile ("Producing files"), and say plainly whether the approved tools can make it.
    - If they can't, say so now, and propose the closest safe alternative. Never plan to install a converter.
    - Only if a deliverable is a markdown file with tables, ask: "Do you also want an Excel copy of the tables?" (default: no).
-4. **What one item is** (for list-like work): a file, a company, a contract…? Where does the full list come from, and what is each item's id? Use a natural key anyone can derive from the sources, such as the file path or the company name as written in the list. This lets both sides check by script that nothing was skipped. For a single report, the agents keep a list of its claims instead.
+4. **What one item is** (for list-like work): a file, a company, a contract…? Where does the full list come from, and what is each item's id? Use a natural key anyone can derive from the sources, such as the file path or the company name as written in the list. Ids that are file paths use forward slashes. If each item has several result fields that each need their own evidence (for example 75 companies × 40 columns), agree one row per item and field, with the id `<item> | <field>`. This lets both sides check by script that nothing was skipped. For a single report, the agents keep a list of its claims instead.
 5. **Web research** (ask only if the machine profile says built-in web search is allowed; otherwise it's no): does the task need information from the internet? If yes, the agents use only their app's own built-in web search, read-only, with exact citations, and they save no files. Ask whether client or company names may appear in search queries (default: no). Default: no web research.
 6. **What "done and good" looks like:** turn the human's answer into **3–8 acceptance criteria that a reviewer can test**. Propose them yourself, and the human confirms. Example: "Every number in the summary matches the source spreadsheet," not "high quality".
 7. **Decisions reserved for the human:** what the agents must never decide on their own.
@@ -35,6 +35,7 @@ Cover all of these. Skip anything the human has already told you.
 - `_collab/STATUS.md`:
   - Roles as agreed; **Brief approved by human** = `no`; **Auto-relay** = `OFF`; Round `0 (kickoff)`; Stage = `Kickoff: brief check by the other app`; **Turn state** = READY; **Last updated**.
   - **Whose turn** = the role of the **other** app. The app that didn't write the brief checks it with fresh eyes.
+  - Then run `python -B _collab/tools/status_tool.py check` and fix anything it reports.
 - `_collab/REVIEW_CHAT.md`: add `## Round 0: Kickoff, YYYY-MM-DD` with a three-line summary of the brief, then a handoff block.
 - `_collab/WORK_LOG.md`: add L-001 "Kickoff: brief written".
 - **Only if the brief says `Web research: yes`:** add `"WebSearch"` and `"WebFetch"` to the `allow` list in `.claude/settings.json`, so Claude's unattended turns aren't stopped by web prompts. Tell the human you're doing it. Never add them when the brief says no.
@@ -55,7 +56,7 @@ Tell the human exactly what to do, in plain words:
 - Check that:
   - every acceptance criterion is testable;
   - it's clear what one item is and where the full list comes from;
-  - the inputs exist and can be read with the approved tools;
+  - the inputs exist and can be read with the approved tools: actually read one, including any that stay outside this folder, and look for `!!! NOT READ` lines (protocol §4);
   - each deliverable's format can actually be produced with the approved tools (machine profile → "Producing files");
   - the deliverables, checkpoints and limits are clear.
 - If you're the Reviewer, make the inputs baseline (`ROLE_REVIEWER.md` → R1).
