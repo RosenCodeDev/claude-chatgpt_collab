@@ -9,6 +9,7 @@
   - For collab projects, use only Claude's **Code** tab or VS Code. Don't use desktop **chat** or **Cowork**: they don't follow the project's file and shell rules in the same way, and Cowork tasks may run in Anthropic's cloud.
   - **Use only one Claude app per project at a time.** Both count as "Claude Code" in STATUS, so two Claude windows on the same project could both take the same turn.
 - **Network:** a company web filter blocks package sites such as PyPI. `pip install` fails with a "Restricted Website" page. Don't try mirrors or proxies.
+  - **Built-in web search: allowed** (the user's decision, 2026-12-13). The apps' own web search and page reading may be used for research, under core rule 4. Sites the filter blocks are skipped, never worked around.
 
 ### Approved toolbox
 

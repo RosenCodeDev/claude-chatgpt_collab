@@ -7,6 +7,7 @@
 - **Computer:** <OS and version; company or personal; monitored by security tools? (ask the user)>
 - **AI tools allowed here:** <which apps the company allows, for example a ChatGPT/Codex desktop app, Claude Code in VS Code, Claude desktop; ask the user>
 - **Network:** <is there a web filter? Are package sites blocked? Ask the user; never test by downloading>
+  - **Built-in web search:** <allowed | not allowed>. <Ask the user whether the apps' own web search may be used for research (core rule 4). If unsure: not allowed until IT agrees.>
 
 ### Approved toolbox
 

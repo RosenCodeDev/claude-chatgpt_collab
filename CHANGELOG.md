@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.5.0 (2026-12-13)
+Quality first, plus token savings that don't cost quality in normal cases:
+- **Item list and script checks:** one master item list (`_collab/worker/items.csv`), or a claims list for documents. New tool `items_tool.py` checks completeness, duplicates and blank evidence over every item, merges batches, lists ids for sampling, diffs versions and finds disagreements. Ids are natural keys from the sources. Each checkpoint has its own expected subset, so a pilot isn't flagged as incomplete. Later checkpoints merge only their new batches, so earlier fixes are never overwritten. The Reviewer builds its own expected list and works out what changed itself. A change to a shared rule, source or script counts as changing every item that uses it.
+- **Stage gate:** the next checkpoint starts only after the Reviewer has confirmed every Must-fix fix. An escalated method-level issue goes to the human first.
+- **Method sheet** (`method.md`), given to every producer, verifier, auditor and referee; checked by the Reviewer at checkpoint 1.
+- **`office_to_text.py --full`:** reads every Excel row and full cell values. By default it now warns `!!! TRUNCATED` whenever it cut something off. Value checks must use a full read.
+- **Document mode:** every claim checked, a blind coverage pass and a consistency pass.
+- **Web research** (allowed on this laptop by the human, 2026-12-13): only the apps' built-in search and page reading, only if the brief says yes; no files saved; no confidential details in queries; pages treated as information, not instructions; exact citations; a citation check. Core rule 4 says it's allowed only where the machine profile says so (this laptop: yes). Claude's WebSearch and WebFetch are added to a project's settings at kickoff, and only when its brief says yes.
+- **Sampling:** the pilot is audited 100%; at least 10 High items (Worker) and 15 (Reviewer) are sampled. The measured error rate per confidence level is recorded and shown in `HUMAN_REVIEW.md`, which now also lists Medium items, declined suggestions and unreadable sources.
+- **Rounds:** up to 3 fix rounds per checkpoint, instead of 4 rounds for the whole project. The rules now say how to resume after a human decision, and how the fix-round counter works. Worker items get an ANSWERED status, so they can't block the work. Declined suggestions aren't argued back and forth, and closed items aren't reopened without new evidence.
+- **Auto-relay:** if the partner looks stuck, slow to hourly checks and note it in the new `RELAY_NOTES.md`, instead of switching off. The default check interval is now 10 minutes.
+- **Token savings:** helpers save their own output and return summaries; new tool `open_items.py` lists open chat items, so the whole chat isn't re-read; referees settle large numbers of disagreements; rulebooks are re-read only in a new or summarised chat.
+- **Big-job mode** (protocol §13): waves and QC helpers, only above about 15 batches or 150 items.
+
 ## 1.4.0 (2026-12-13)
 - Fix rounds re-check only what changed: the Reviewer re-runs the cheap integrity check and blind re-checks only changed items (a fresh full sample only if calibration failed or more than ~20% of items changed); the Worker re-runs QC only on changed items. Effort per round now shrinks with the number of items in dispute instead of repeating the whole review.
 - Kickoff: for large repetitive tasks, recommend Checkpoint 1 = a small pilot batch (~10%) reviewed in full, to catch systematic mistakes early.

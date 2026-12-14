@@ -174,13 +174,13 @@ Everything is built to stay inside the safety rules of a locked-down, monitored 
       <td>5</td>
       <td>Agentic work</td>
       <td>Nothing. Check in with <b>"status"</b> if you like.</td>
-      <td>They take turns. The Worker plans, sends helpers in parallel, checks their output, and has separate checkers redo samples blind. The Reviewer runs its own independent blind checks and raises issues. This repeats until the Reviewer signs off.</td>
+      <td>They take turns. The Worker writes a "method sheet" (the rules of the game), sends helpers in parallel, checks their output, and has separate checkers redo samples blind. Scripts check that no item was skipped or duplicated. The Reviewer runs its own independent blind checks and raises issues. For big repetitive jobs, a small pilot is checked in full first, and the rest starts only once its fixes are confirmed. This repeats until the Reviewer signs off.</td>
     </tr>
     <tr>
       <td>6</td>
       <td>Your review</td>
       <td>Open <code>deliverables/HUMAN_REVIEW.md</code>. Discuss and decide in either app, in your own words.</td>
-      <td>Both alarms switch off by themselves. The summary lists only what needs your decision.</td>
+      <td>Both alarms switch off by themselves. The summary lists what needs your decision, how often each confidence level turned out wrong when re-checked, and the "medium" items worth a skim.</td>
     </tr>
     <tr>
       <td>7</td>
@@ -224,7 +224,7 @@ During phases 1–4 you're the bridge between the two apps, on purpose: that's w
     <tr>
       <td><b>Pause</b></td>
       <td>Either app</td>
-      <td>Stops the relay; the other app notices within a few minutes. To halt an app mid-task, press its <b>Stop</b> button first.</td>
+      <td>Stops the relay; the other app notices within about 10 minutes. To halt an app mid-task, press its <b>Stop</b> button first.</td>
     </tr>
     <tr>
       <td><b>Status</b> / <b>where are we?</b></td>
@@ -254,16 +254,16 @@ During phases 1–4 you're the bridge between the two apps, on purpose: that's w
 
 ## 4. Auto-relay: what happens while you're away
 
-- **The alarm:** every 5 minutes each app wakes itself and looks at the status board. If it's not its turn, it goes straight back to sleep, which costs very little. If it is its turn, it does the full turn and then flips the board.
+- **The alarm:** every 10 minutes each app wakes itself and looks at the status board. If it's not its turn, it goes straight back to sleep, which costs very little. If it is its turn, it does the full turn and then flips the board.
   - Claude uses its built-in session loop.
   - ChatGPT uses a "heartbeat" automation on that chat.
 - **The alarms switch themselves off:**
   - when the work is ready for your review;
-  - when something needs your decision (a disagreement they can't settle after 3 rounds, or a safety question);
-  - when the other app seems stuck (it may be waiting for you to click "allow");
+  - when something needs your decision (a disagreement they can't settle after 3 tries, issues still open after 3 fix rounds on one checkpoint, or a safety question);
   - when the maximum run time is reached (6 hours by default).
   So if the work takes 1 hour and you sleep for 8, nothing runs for the other 7.
-- **Permission prompts stay on.** If an agent needs your OK while you're away, it simply waits. The other side then notices it's stuck and stops too. That's deliberate: the system never works around a safety check to keep going.
+- **If the other app seems stuck** (it may be waiting for you to click "allow"), the healthy app doesn't switch off. It slows down to one check an hour and writes a note in `_collab/RELAY_NOTES.md`. When you approve the waiting prompt, the relay carries on by itself.
+- **Permission prompts stay on.** If an agent needs your OK while you're away, it simply waits. That's deliberate: the system never works around a safety check to keep going.
 - **To change direction mid-way:** say **pause**, explain what you want, and when you're aligned say **resume** in both apps.
 
 ## 5. Swapping roles
@@ -273,6 +273,8 @@ The roles are job descriptions in the files, not built into either app. The stat
 ## 6. What the agents will never do without your clear yes
 
 Compile or build programs · run programs they created or downloaded · install anything · download anything · do anything that looks like getting around security (bypass flags, scheduled tasks, registry changes, proxies) · let one AI app launch or control the other.
+
+**Web research is allowed on this laptop** (your decision, 2026-12-13), but only through each app's own built-in web search and page reading, without saving any files. In a collab project, it's used only when the brief says so, with exact citations. Confidential names stay out of search queries unless you allow them.
 
 If something is blocked, they stop and tell you, rather than look for another route. These rules live in the global settings, so they apply to every chat on this laptop. They're also backed by blocking rules in both apps' settings.
 

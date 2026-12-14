@@ -1,3 +1,3 @@
 # Worker's working folder
 
-Only the Worker writes here: `plan.md`, `raw/` (verbatim subagent output: `batch-NN.md`, `verifier-NN.md`), `verifier-sample.md`, text caches and scratch work. The Reviewer may read everything. See `ROLE_WORKER.md`.
+Only the Worker writes here: `plan.md`, `method.md` (the method sheet), `items-expected.txt` and `items-expected-cpK.txt` (all ids, and the ids in scope up to checkpoint K), `items.csv` (the item list; later checkpoints go through `cpK-new.csv` and `items-next.csv`) or `claims.csv` (for document deliverables), `raw/` (subagent output, saved by the subagents themselves and never edited: `cpK-batch-NN.csv`, `verifier-NN.csv`, `referee-NN.csv`, notes), `verifier-sample.md`, generator scripts, text caches and scratch work. The Reviewer may read everything. See `ROLE_WORKER.md`.

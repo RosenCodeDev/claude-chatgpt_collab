@@ -129,7 +129,7 @@ You don't need exact wording: say things in your own words. If you forget, type 
     <tr>
       <td><b>Pause</b></td>
       <td>Either app</td>
-      <td>Both alarms switch off (the other app's within a few minutes). Press an app's Stop button to halt it mid-task.</td>
+      <td>Both alarms switch off (the other app's within about 10 minutes). Press an app's Stop button to halt it mid-task.</td>
     </tr>
     <tr>
       <td><b>Status</b> / <b>where are we?</b></td>

@@ -12,15 +12,17 @@ Cover all of these. Skip anything the human has already told you.
    - Check each format against the machine profile ("Producing files"), and say plainly whether the approved tools can make it.
    - If they can't, say so now, and propose the closest safe alternative. Never plan to install a converter.
    - Only if a deliverable is a markdown file with tables, ask: "Do you also want an Excel copy of the tables?" (default: no).
-4. **What "done and good" looks like:** turn the human's answer into **3–8 acceptance criteria that a reviewer can test**. Propose them yourself, and the human confirms. Example: "Every number in the summary matches the source spreadsheet," not "high quality".
-5. **Decisions reserved for the human:** what the agents must never decide on their own.
-6. **Sensitive content:** client names, personal data or anything confidential in the inputs? Note how it should be handled.
-7. **Roles:** who is the Worker and who is the Reviewer? Default: Worker = Claude Code, Reviewer = Codex. Either way works.
-8. **Checkpoints:** propose 1–3. A typical set is Checkpoint 1 = plan or first draft, and Checkpoint 2 = final version.
-   - **For large, repetitive tasks** (for example, research on 100 companies), recommend making **Checkpoint 1 a small pilot batch**, about 10% of the items, done and reviewed in full.
+4. **What one item is** (for list-like work): a file, a company, a contract…? Where does the full list come from, and what is each item's id? Use a natural key anyone can derive from the sources, such as the file path or the company name as written in the list. This lets both sides check by script that nothing was skipped. For a single report, the agents keep a list of its claims instead.
+5. **Web research** (ask only if the machine profile says built-in web search is allowed; otherwise it's no): does the task need information from the internet? If yes, the agents use only their app's own built-in web search, read-only, with exact citations, and they save no files. Ask whether client or company names may appear in search queries (default: no). Default: no web research.
+6. **What "done and good" looks like:** turn the human's answer into **3–8 acceptance criteria that a reviewer can test**. Propose them yourself, and the human confirms. Example: "Every number in the summary matches the source spreadsheet," not "high quality".
+7. **Decisions reserved for the human:** what the agents must never decide on their own.
+8. **Sensitive content:** client names, personal data or anything confidential in the inputs? Note how it should be handled.
+9. **Roles:** who is the Worker and who is the Reviewer? Default: Worker = Claude Code, Reviewer = Codex. Either way works.
+10. **Checkpoints:** propose 1–3. A typical set is Checkpoint 1 = plan or first draft, and Checkpoint 2 = final version.
+   - **For large, repetitive tasks** (for example, research on 100 companies), recommend making **Checkpoint 1 a small pilot batch**, about 10% of the items. The Reviewer checks every pilot item, and the rest of the work starts only after the pilot's fixes are confirmed.
    - That way the Reviewer catches a systematic mistake (a wrong method, source or format) before it's repeated 100 times.
    - Checkpoint 2 is then the remaining items.
-9. **Limits** (offer the defaults): maximum review rounds **4**, maximum auto-relay run time **6 hours**, check interval **5 minutes**.
+11. **Limits** (offer the defaults): at most **3 fix rounds per checkpoint**, maximum auto-relay run time **6 hours**, check interval **10 minutes**.
 
 ## Step 2: Write the brief and agree it
 
@@ -31,10 +33,11 @@ Cover all of these. Skip anything the human has already told you.
 ## Step 3: Set up the project files
 
 - `_collab/STATUS.md`:
-  - Roles as agreed; **Brief approved by human** = `no`; **Auto-relay** = `OFF`; Round `0 of <max>`; Stage = `Kickoff: brief check by the other app`; **Turn state** = READY; **Last updated**.
+  - Roles as agreed; **Brief approved by human** = `no`; **Auto-relay** = `OFF`; Round `0 (kickoff)`; Stage = `Kickoff: brief check by the other app`; **Turn state** = READY; **Last updated**.
   - **Whose turn** = the role of the **other** app. The app that didn't write the brief checks it with fresh eyes.
 - `_collab/REVIEW_CHAT.md`: add `## Round 0: Kickoff, YYYY-MM-DD` with a three-line summary of the brief, then a handoff block.
 - `_collab/WORK_LOG.md`: add L-001 "Kickoff: brief written".
+- **Only if the brief says `Web research: yes`:** add `"WebSearch"` and `"WebFetch"` to the `allow` list in `.claude/settings.json`, so Claude's unattended turns aren't stopped by web prompts. Tell the human you're doing it. Never add them when the brief says no.
 
 ## Step 4: Hand the brief check to the other app
 
@@ -51,6 +54,7 @@ Tell the human exactly what to do, in plain words:
 - Read AGENTS.md, BRIEF.md and STATUS.md.
 - Check that:
   - every acceptance criterion is testable;
+  - it's clear what one item is and where the full list comes from;
   - the inputs exist and can be read with the approved tools;
   - each deliverable's format can actually be produced with the approved tools (machine profile → "Producing files");
   - the deliverables, checkpoints and limits are clear.
@@ -65,10 +69,10 @@ When the human says something like "approved", "looks good, go" or "approved, st
 1. In STATUS, set:
    - **Brief approved by human** = `yes, YYYY-MM-DD HH:MM`;
    - **Whose turn** = WORKER and **Turn state** = READY;
-   - Round `0 of <max>`;
+   - Round `0 (kickoff)`;
    - Stage = `Checkpoint 1: W1 Plan`;
    - **Last updated**.
-2. Record a Human entry `H0.1 Brief approved` in REVIEW_CHAT.md.
+2. Record a Human entry `H0.1 Brief approved` in REVIEW_CHAT.md, with `**Status:** NOTED`.
 3. If they also said "start auto-relay", follow `AUTO_RELAY.md` → Starting. Otherwise tell them:
 
 > The brief is approved. To let the agents work on their own, type **start auto-relay** here and then in **<the other app>**. Or, to run turn by turn, type **take your turn** in **<the Worker's app>**.

@@ -11,7 +11,7 @@
 | **Auto-relay** | OFF |
 | **Relay started** | — |
 | **Max run time** | 6 hours |
-| **Round** | 0 of 4 |
+| **Round** | 0 (kickoff) |
 | **Stage** | Kickoff: not started |
 | **What to do next** | Run the kickoff (`_collab/KICKOFF.md`) with the human. |
 | **Open items** | OPEN 0 · DISPUTED 0 · FIXED 0 · ESCALATED 0 |
@@ -21,3 +21,5 @@
 Values for **Whose turn**: `WORKER` · `REVIEWER` · `HUMAN REVIEW` · `HUMAN: decision needed`.
 Values for **Turn state**: `READY` · `IN PROGRESS: <Role> (<Tool>) since <YYYY-MM-DD HH:MM>`.
 Values for **Auto-relay**: `OFF` · `ON` · `PAUSED (by the human, <time>)` · `OFF (<reason>)`.
+Format for **Round**: `<N> · Checkpoint <k> · fix round <m> of 3` (PROTOCOL §7). **Open items**: copy the counts from `python -B _collab/tools/open_items.py`.
+Notices from the alarms (for example "the other app looks stuck") are in `RELAY_NOTES.md`.

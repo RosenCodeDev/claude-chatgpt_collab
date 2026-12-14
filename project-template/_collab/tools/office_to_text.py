@@ -7,11 +7,17 @@ Run with the approved Python (see the machine profile), always with -B:
     python -B office_to_text.py <file>                      -> prints the text
     python -B office_to_text.py <file or folder> ... --out <folder>
                                                             -> writes one <name>.txt per file, mirroring subfolders
+    add --full                                              -> Excel: EVERY row and full cell values (no cut-offs)
+
+Two modes for Excel (Word, PowerPoint, PDF and the rest are always read in full):
+  default (summary) : good for "what is this file?"; long sheets and long cells are cut off, and the output then
+                      starts with a "!!! TRUNCATED" line (also printed to the screen).
+  --full            : use it whenever numbers or values must be checked against the source.
 
 Per format:
-  Excel .xlsx/.xlsm : sheet by sheet: name, state, used range, non-empty cell and row counts, the first 30
-                      non-empty rows with cell refs and values (formulas as =F -> value), then up to 150
-                      further distinct text values of that sheet.
+  Excel .xlsx/.xlsm : sheet by sheet: name, state, used range, non-empty cell and row counts, then the rows with
+                      cell refs and values (formulas as =F -> value). Default: the first 30 non-empty rows, cells
+                      cut at 100 characters, then up to 150 further distinct text values. --full: every row, whole.
   Excel .xls        : same layout, from a pure-Python BIFF8 reader.
   Word .docx/.dotx  : body in document order, headings marked [H1]..[Title], tables as | cell | cell |,
                       then headers, footers, footnotes, endnotes and comments.
@@ -37,6 +43,8 @@ import zipfile
 from lxml import etree
 
 MAX_ROWS, MAX_CELL, MAX_EXTRA = 30, 100, 150
+FULL = False          # set by --full: no row limit and no cell cut-off
+CUT = {"files": 0}    # how many files had something cut off in summary mode
 
 PARSER = etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=True, recover=True)
 
@@ -60,7 +68,7 @@ def resolve(base, target):
 
 def clean(v):
     v = str(v).replace("\r", " ").replace("\n", " / ").replace("\t", " ")
-    return v if len(v) <= MAX_CELL else v[:MAX_CELL] + "..."
+    return v if FULL or len(v) <= MAX_CELL else v[:MAX_CELL] + "..."
 
 
 def col_name(c):
@@ -99,14 +107,21 @@ def render(sheets, note=None):
     out = ["--- workbook: %d sheet(s): %s" % (len(sheets), " | ".join(s.name for s in sheets))]
     if note:
         out.append("--- note: " + note)
+    cut_sheets = []
     for sh in sheets:
         cells = sum(len(r) for r in sh.rows.values())
         out.append('=== SHEET "%s" (%s) used range %s; non-empty cells %d; non-empty rows %d'
                    % (sh.name, sh.kind, sh.ref or "n/a", cells, len(sh.rows)))
-        extra, seen = [], set()
+        if FULL:
+            for r in sorted(sh.rows):
+                row = sh.rows[r]
+                out.append("R%d: %s" % (r + 1, " | ".join("%s=%s" % (col_name(c), clean(row[c])) for c in sorted(row))))
+            continue
+        extra, seen, long_cells = [], set(), 0
         for i, r in enumerate(sorted(sh.rows)):
             row = sh.rows[r]
             if i < MAX_ROWS:
+                long_cells += sum(1 for c in row if len(row[c]) > MAX_CELL)
                 out.append("R%d: %s" % (r + 1, " | ".join("%s=%s" % (col_name(c), clean(row[c])) for c in sorted(row))))
             else:
                 for c in sorted(row):
@@ -120,6 +135,14 @@ def render(sheets, note=None):
         if len(sh.rows) > MAX_ROWS:
             out.append("... rows beyond the first %d: %d; further distinct text values (max %d): %s"
                        % (MAX_ROWS, len(sh.rows) - MAX_ROWS, MAX_EXTRA, " ; ".join(extra)))
+        if len(sh.rows) > MAX_ROWS or long_cells:
+            cut_sheets.append('"%s" (%s)' % (sh.name, ", ".join(x for x in (
+                "%d of %d rows shown" % (min(MAX_ROWS, len(sh.rows)), len(sh.rows)) if len(sh.rows) > MAX_ROWS else "",
+                "%d long cells cut at %d characters" % (long_cells, MAX_CELL) if long_cells else "") if x)))
+    if cut_sheets:
+        CUT["files"] += 1
+        out.insert(0, "!!! TRUNCATED (summary mode): %s. NOT a full read. Re-run with --full before checking any "
+                      "values against this file." % "; ".join(cut_sheets))
     return "\n".join(out) + "\n"
 
 
@@ -652,7 +675,11 @@ def main():
     ap = argparse.ArgumentParser(description="Read Office/PDF/legacy files as text (read-only, no network).")
     ap.add_argument("paths", nargs="+", help="files or folders to read")
     ap.add_argument("--out", help="folder for the .txt files (required for folders or several files)")
+    ap.add_argument("--full", action="store_true",
+                    help="Excel: every row and full cell values (use it whenever values are checked)")
     a = ap.parse_args()
+    global FULL
+    FULL = a.full
 
     jobs = []  # (source file, relative name for output)
     for p in a.paths:
@@ -670,7 +697,8 @@ def main():
         if len(jobs) != 1:
             ap.error("use --out <folder> when reading a folder or several files")
         sys.stdout.reconfigure(encoding="utf-8")
-        sys.stdout.write("### %s\n%s" % (jobs[0][0], extract(jobs[0][0])))
+        sys.stdout.write("### %s | office_to_text.py%s\n%s" % (jobs[0][0], " --full" if FULL else "", extract(jobs[0][0])))
+        warn_if_cut()
         return
 
     out_root = os.path.abspath(a.out)
@@ -682,9 +710,16 @@ def main():
         dest = os.path.join(out_root, rel + ".txt")
         os.makedirs(_long(os.path.dirname(dest)), exist_ok=True)
         with open(_long(dest), "w", encoding="utf-8", newline="\n") as fh:
-            fh.write("### %s | office_to_text.py\n%s" % (src, extract(src)))
+            fh.write("### %s | office_to_text.py%s\n%s" % (src, " --full" if FULL else "", extract(src)))
         n += 1
     print("written: %d text file(s) to %s" % (n, out_root))
+    warn_if_cut()
+
+
+def warn_if_cut():
+    if CUT["files"]:
+        print("!!! TRUNCATED: %d Excel file(s) were only partly read (summary mode; see the '!!! TRUNCATED' line at "
+              "the top of each). Re-run with --full before checking values." % CUT["files"], file=sys.stderr)
 
 
 if __name__ == "__main__":

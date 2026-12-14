@@ -18,6 +18,13 @@
 ## Can the approved tools make these formats?
 <For example: "Word via python-docx in the bundled Python: yes; PDF via reportlab: yes". Or "not possible here; agreed alternative: …">.
 
+## What one item is
+<For list-like work: what one item is (a file, a company, a contract…), and where the full list of expected items comes from (for example "every file in inputs/" or "the 100 companies in inputs/list.xlsx"). For a single document: "claims list" (PROTOCOL §10).>
+
+## Web research
+- Web research: no  <!-- "yes" only if the human allows it for this task: the app's own built-in web search and page reading, read-only, no files saved (PROTOCOL §12) -->
+- May search queries include client or company names? no  <!-- or which names are fine -->
+
 ## Acceptance criteria (each must be testable)
 1. <criterion>
 2. <criterion>
@@ -34,13 +41,13 @@
 - Reviewer: <Codex | Claude Code>
 
 ## Checkpoints
-1. Checkpoint 1: <for example, a plan and first draft>
+1. Checkpoint 1: <for example, a plan and first draft; for large repetitive tasks, a pilot batch of about 10%, audited in full>
 2. Checkpoint 2: <for example, the final version and HUMAN_REVIEW.md>
 
 ## Limits
-- Maximum review rounds: 4
+- Maximum fix rounds per checkpoint: 3
 - Maximum auto-relay run time: 6 hours
-- Check interval: 5 minutes
+- Check interval: 10 minutes
 
 ## Clarifications agreed at kickoff
 <added during the brief check, with the human's OK>

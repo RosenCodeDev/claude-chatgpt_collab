@@ -3,17 +3,18 @@
 Each AI app wakes **itself** up every few minutes using its own built-in feature ("the alarm"), reads `STATUS.md`, and takes its turn when it's due. **Neither app ever launches, types into or controls the other.** They cooperate only through the files. Stopping needs one app; starting needs both, because each app can only switch on its own alarm.
 
 **The alarm in each tool:**
-- **Claude Code (VS Code extension, or the Code tab of the Claude desktop app; never both on the same project):** create a session-scoped recurring task with your scheduling tool (CronCreate). Use a cron of `*/<interval> * * * *`, with the prompt `Auto-relay tick: follow _collab/AUTO_RELAY.md → Each tick`. If you have no scheduling tool, ask the human to type: `/loop <interval>m Auto-relay tick: follow _collab/AUTO_RELAY.md → Each tick`. To stop it, find it with CronList and remove it with CronDelete (or tell the human to stop the loop). The alarm runs only while VS Code and this chat stay open.
-- **Codex (desktop app):** use the automation tool to create a **heartbeat** automation attached to **this thread**, every `<interval>` minutes, with the prompt `Auto-relay tick: follow _collab/AUTO_RELAY.md → Each tick`. Propose it for the human's approval if your tool asks for that. To stop it, delete that automation.
+- **Claude Code (VS Code extension, or the Code tab of the Claude desktop app; never both on the same project):** create a session-scoped recurring task with your scheduling tool (CronCreate). Use a cron of `*/<interval> * * * *`, with the prompt `Auto-relay tick: follow _collab/AUTO_RELAY.md → Each tick`. If you have no scheduling tool, ask the human to type: `/loop <interval>m Auto-relay tick: follow _collab/AUTO_RELAY.md → Each tick`. To stop it, find it with CronList and remove it with CronDelete (or tell the human to stop the loop). To change its interval, remove it and create it again with the new cron (hourly: `7 * * * *`). The alarm runs only while VS Code and this chat stay open.
+- **Codex (desktop app):** use the automation tool to create a **heartbeat** automation attached to **this thread**, every `<interval>` minutes, with the prompt `Auto-relay tick: follow _collab/AUTO_RELAY.md → Each tick`. Propose it for the human's approval if your tool asks for that. To stop it, delete that automation. To change its interval, update the automation.
 - **Any other tool:** if it has no built-in self-wake feature, it runs in manual mode. Tell the human to type "Take your turn" in that app when STATUS says it's that app's turn.
 
-`<interval>` = **Check interval** in BRIEF.md (default 5 minutes).
+`<interval>` = **Check interval** in BRIEF.md (default 10 minutes). The **slow interval** is 60 minutes; it's used only while the other app looks stuck (see Each tick, step 4).
 
 ---
 
 ## Starting (the human says "start auto-relay", "resume", "let them run"…)
 
 1. Read STATUS.md. **If "Brief approved by human" isn't "yes" with a date, don't start.** Tell the human the brief must be approved first, and what's still missing.
+   - **If Whose turn still starts with `HUMAN`,** the human's decisions haven't been recorded yet. Record them first (protocol §7, "Resuming"), then continue. Otherwise the alarms would switch straight off again.
 2. Update STATUS:
    - **Auto-relay** = `ON`;
    - **Relay started** = now, if Auto-relay was OFF or PAUSED before (otherwise leave it);
@@ -31,6 +32,7 @@ Keep idle ticks cheap: **read only the top table of STATUS.md**, decide, and rep
 1. **Auto-relay is OFF or PAUSED** → remove your alarm. Reply in one line, for example "Relay paused by the human; my alarm is off." Stop.
 2. **Whose turn is `HUMAN REVIEW` or starts with `HUMAN`** → remove your alarm. Reply "Waiting for the human: <reason>; my alarm is off." Stop.
 3. **It's your role's turn:**
+   - If your alarm is on the slow interval, set it back to the normal interval first.
    - **Turn state READY:**
      - First check the **max run time**. If now minus **Relay started** is more than **Max run time**, don't start. Set Auto-relay = `OFF (max run time reached)`, write a line in **Message for the human**, remove your alarm, and stop.
      - Otherwise, take the full turn (`AGENTS.md` → Taking a turn).
@@ -38,8 +40,14 @@ Keep idle ticks cheap: **read only the top table of STATUS.md**, decide, and rep
 4. **It's the other role's turn:**
    - Turn state READY and **Last updated** more than **30 minutes** ago → the other app isn't picking up its turn. It may be closed, or its alarm may be off.
    - Turn state IN PROGRESS and **Last updated** more than **90 minutes** ago → the other app looks stuck. It may be waiting for a permission prompt.
-   - **In either case:** remove your alarm. Reply in a short message the human will see when they return, saying which app looks stuck, since when, and what to check. **Don't write to STATUS.** Stop.
-   - Otherwise, reply in one line ("Not my turn: <role>, <state>.") and do nothing else.
+   - **In either case, don't switch off. Slow down instead,** so the relay carries on by itself once the other app recovers (for example, after the human approves its waiting permission prompt in the morning):
+     - If your alarm is on the normal interval, change it to the **slow interval** (60 minutes).
+     - Append one line to `_collab/RELAY_NOTES.md`: `YYYY-MM-DD HH:MM <Role (Tool)>: <other app> looks stuck since <Last updated> (<not picking up its turn | turn not progressing>). Checking hourly now. Please check that <other app> is open and isn't waiting for a permission prompt.`
+     - Reply with the same message, so the human sees it in this chat too.
+     - If your alarm is already slow, reply in one line and do nothing else.
+     - **Don't write to STATUS:** it isn't your turn.
+   - **Max run time** still applies. If now minus **Relay started** is more than **Max run time**, remove your alarm, append a line to `RELAY_NOTES.md` saying so, and stop.
+   - Otherwise (the other app is working normally): if your alarm is on the slow interval, set it back to normal, and append "recovered" to `RELAY_NOTES.md`. Reply in one line ("Not my turn: <role>, <state>.") and do nothing else.
 
 ## Ending a turn under auto-relay
 

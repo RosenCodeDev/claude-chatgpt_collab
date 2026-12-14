@@ -90,7 +90,7 @@
   background-color: #fffee0 !important;
 }</style>
 
-> **Prepared by:** Worker (<Tool>), checked by Reviewer (<Tool>), YYYY-MM-DD. Review rounds: <n>. Status: <FINAL SIGN-OFF | round cap reached>.
+> **Prepared by:** Worker (<Tool>), checked by Reviewer (<Tool>), YYYY-MM-DD. Review rounds: <n>. Status: FINAL SIGN-OFF.
 
 ## In one minute
 
@@ -122,6 +122,55 @@
     </tbody>
 </table>
 </div>
+
+## How reliable is the rest? (measured, not guessed)
+
+Both sides re-did a share of the items blind. This shows how often the original answer turned out to be wrong, before fixes. It uses the Reviewer's random samples from the first review of each checkpoint, added up; later re-checks of fixes aren't counted.
+
+<div class="product-table-scroll">
+<table class="product-table">
+    <thead>
+      <tr>
+      <th>Confidence</th>
+      <th>Items</th>
+      <th>Checked blind by the Reviewer</th>
+      <th>Found wrong (then fixed)</th>
+      <th>What it means for you</th>
+      </tr>
+    </thead>
+    <tbody>
+    <tr>
+      <td>High</td>
+      <td>&lt;n&gt;</td>
+      <td>&lt;n&gt;</td>
+      <td>&lt;n (x%)&gt;</td>
+      <td>&lt;for example: "about 1 in 20 unchecked High items may still be wrong"&gt;</td>
+    </tr>
+    <tr>
+      <td>Medium</td>
+      <td>&lt;n&gt;</td>
+      <td>all</td>
+      <td>&lt;n (x%)&gt;</td>
+      <td>Worth a skim (list below)</td>
+    </tr>
+    <tr>
+      <td>Low</td>
+      <td>&lt;n&gt;</td>
+      <td>all</td>
+      <td>&lt;n&gt;</td>
+      <td>Listed above for your decision</td>
+    </tr>
+    </tbody>
+</table>
+</div>
+
+## Medium items (worth a skim)
+
+<One line each: item, the answer, the credible alternative. If there are more than about 30, give the count here and point to the full list, for example the Medium rows in the deliverable.>
+
+## Suggestions the Worker declined, and sources that couldn't be checked
+
+<One line each, with the reason. "None" if there are none.>
 
 ## Acceptance criteria: results
 
