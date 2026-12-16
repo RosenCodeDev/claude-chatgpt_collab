@@ -172,6 +172,10 @@ Both sides re-did a share of the items blind. This shows how often the original 
 
 <One line each, with the reason. "None" if there are none.>
 
+## Not fully searched
+
+<Leave this section out if there are none. Otherwise: how many results the agents could not finish looking into (the count that `items_tool.py check` prints), what stopped them (a search limit, a blocked site, an unreadable file), and where they are in the deliverable. These are not "nothing found": nobody finished looking. One line each, or the count and a pointer if there are more than about 30. Ask the human to choose: accept them as unknown, or ask for another pass.>
+
 ## Please look at these files yourself
 
 <One line per Word, PowerPoint or Excel deliverable. The agents can't see a finished page on this computer: the layout was measured by script (text that doesn't fit, things off the slide or overlapping, numbers too wide for their column), not seen. Say what the layout check found and what was left as it is. Ask the human to page through each file once. Leave this section out if every deliverable is markdown, CSV or text. For a PDF, say that both roles looked at a picture of every page.>

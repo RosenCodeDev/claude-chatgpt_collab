@@ -174,7 +174,7 @@ Everything is built to stay inside the safety rules of a locked-down, monitored 
       <td>5</td>
       <td>Agentic work</td>
       <td>Nothing. Check in with <b>"status"</b> if you like.</td>
-      <td>They take turns. The Worker writes a "method sheet" (the rules of the game), sends helpers in parallel, checks their output, and has separate checkers redo samples blind. Scripts check that no item was skipped or duplicated. The Reviewer runs its own independent blind checks and raises issues. For big repetitive jobs, a small pilot is checked in full first, and the rest starts only once its fixes are confirmed. This repeats until the Reviewer signs off.</td>
+      <td>They take turns. The Worker writes a "method sheet" (the rules of the game), sends helpers in parallel (sized by how much each must read and produce, with a second pass for anything a helper couldn't finish), checks their output, and has separate checkers redo samples blind. Scripts check that no item was skipped or duplicated. The Reviewer runs its own independent blind checks and raises issues. For big repetitive jobs, a small pilot is checked in full first, and the rest starts only once its fixes are confirmed. This repeats until the Reviewer signs off.</td>
     </tr>
     <tr>
       <td>6</td>
@@ -284,6 +284,8 @@ Compile or build programs · run programs they created or downloaded · install 
 **Writing small scripts is allowed, and normal.** For calculations, data work and building files, the agents write plain-text Python scripts and run them with the Python that's already on the laptop. Each script is tested on a small example with a known answer and recorded in the project. The Reviewer never checks the Worker's numbers with the Worker's own script. If a job needs a program or library that isn't on the laptop, they ask you; they never install it.
 
 **What they can't see.** Nothing on this laptop can draw a slide or a Word page as a picture, so the agents measure the layout of decks and documents by script. That catches most problems, not all: page through a finished deck or document yourself before you send it. The review summary reminds you.
+
+**What they couldn't finish.** A helper can run out of web searches or reading room. It then says "not finished", never "nothing found", and a script makes sure that can't slip through as an answer. Unfinished parts get a second, narrower pass. What still can't be covered is listed in the review summary as "not fully searched", for you to accept or send back.
 
 If something is blocked, they stop and tell you, rather than look for another route. These rules live in the global settings, so they apply to every chat on this laptop. They're also backed by blocking rules in both apps' settings.
 

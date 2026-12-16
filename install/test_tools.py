@@ -566,6 +566,83 @@ def test_items(it):
     code, out = call(it.main, ["numbers", "report2.md", "claims.csv", "--columns", "nope"])
     case("items/numbers: a mistyped column name is an error", code == 1 and "ERROR" in out and "Traceback" not in out, out)
 
+    # ---- work a helper could not finish (PROTOCOL §13): never an answer, never "nothing found"
+    files["nf.csv"] = ("id,result,evidence,confidence\r\n"
+                       "alpha,yes,page 1,High\r\n"
+                       "beta,,ran out of searches after the annual report,Not finished\r\n"
+                       "gamma,,,not finished\r\n"
+                       "delta,none found,Not fully searched: annual report read; press search not done,Medium\r\n")
+    code, out = call(it.main, ["check", "nf.csv"])
+    case("items/check: 'Not finished' rows are named and the check fails; their blank cells are not listed one by one",
+         code == 1 and has(out, "2 item(s) NOT FINISHED: beta, gamma", "Not finished 2")
+         and "not High/Medium/Low" not in out and "blank" not in out, out)
+    case("items/check: rows kept as 'Not fully searched' are counted", "not fully searched (kept): 1" in out, out)
+    files["nf2.csv"] = "id,result,evidence,confidence\r\nalpha,none found,Not fully searched: only the summary page,High\r\n"
+    code, out = call(it.main, ["check", "nf2.csv"])
+    case("items/check: a 'Not fully searched' row cannot be High", code == 1 and "Medium at most" in out, out)
+    code, out = call(it.main, ["list", "nf.csv", "--confidence", "Not finished"])
+    case("items/list: the unfinished ids can be listed for the second pass", code == 0 and out.split() == ["beta", "gamma"], out)
+    code, out = call(it.main, ["sample", "nf.csv", "--out", "s5.txt", "--seed", "1"])
+    case("items/sample: warns when unfinished rows are still in the list", has(out, "WARNING", "Not finished"), out)
+    files["gap.csv"] = "id,result,evidence,confidence\r\nalpha,none found,searched the filings and the press,High\r\nbeta,12,page 2,High\r\n"
+    files["gapchk.csv"] = ("id,result,evidence,confidence\r\nalpha,none found,ran out of searches,Not finished\r\n"
+                           "beta,12,page 2,High\r\n")
+    code, out = call(it.main, ["compare", "gap.csv", "gapchk.csv", "--fields", "result"])
+    case("items/compare: a checker's 'Not finished' row is NOT CHECKED, never an agreement",
+         code == 1 and has(out, "NOT CHECKED alpha", "1 agree", "PROBLEMS") and "2 agree" not in out, out)
+    files["gapchk2.csv"] = "id,result\r\nalpha,Not finished\r\nbeta,12\r\n"
+    files["gapsmp.txt"] = "alpha\nbeta\n"
+    code, out = call(it.main, ["compare", "gap.csv", "gapchk2.csv", "--fields", "result", "--expected", "gapsmp.txt"])
+    case("items/compare: 'Not finished' written in the result field counts the same, and is listed once",
+         code == 1 and out.count("NOT CHECKED alpha") == 1 and "DISAGREE" not in out and "1 NOT CHECKED" in out, out)
+
+    # ---- the per-batch report: does a batch thin out toward its end?
+    head = "id,result,evidence,confidence\r\n"
+    full = "quoted from the annual report on page %d in the section on revenue by region"
+    files["bt1.csv"] = head + "".join("e%02d,x,%s,High\r\n" % (i, full % i) for i in range(10))
+    files["bt2.csv"] = (head + "".join("t%02d,x,%s,High\r\n" % (i, full % i) for i in range(5))
+                        + "".join("t%02d,x,see p%d,Medium\r\n" % (i, i) for i in range(5, 9))
+                        + "t09,,ran out of searches,Not finished\r\n")
+    code, out = call(it.main, ["batches", "bt1.csv", "bt2.csv"])
+    line = lambda name: next((ln for ln in out.splitlines() if name in ln), "")
+    case("items/batches: an even batch gets no mark, a batch that thins toward its end is marked CHECK",
+         code == 1 and "CHECK" not in line("bt1.csv") and "CHECK" in line("bt2.csv")
+         and has(line("bt1.csv"), "10 rows", "not High 0") and "WARNING" not in out, out)
+    case("items/batches: unfinished rows are counted per batch and in the summary",
+         "Not finished 1" in line("bt2.csv") and "Not finished 0" in line("bt1.csv") and has(out, "summary: 2 batch(es)", "1 Not finished"), out)
+    files["bt3.csv"] = head + "".join("u%02d,x,%s,%s\r\n" % (i, full % i, "Not finished" if i > 6 else "High") for i in range(10))
+    code, out = call(it.main, ["batches", "bt3.csv"])
+    case("items/batches: more than 1 in 5 rows unfinished says the batches are too big", code == 1 and "1 in 5" in out, out)
+    files["btc.csv"] = ("id,claim,location,source,quote,confidence\r\n"
+                        + "".join("c%02d,claim,p1,ar.pdf,%s,High\r\n" % (i, full % i) for i in range(5))
+                        + "".join("c%02d,claim,p1,ar.pdf,ok,High\r\n" % i for i in range(5, 10)))
+    code, out = call(it.main, ["batches", "btc.csv"])
+    case("items/batches: a claims list is read by its quote column", code == 1 and "CHECK" in out and "evidence length" in out, out)
+    code, out = call(it.main, ["batches", "bt1.csv"])
+    case("items/batches: a clean run says so and exits 0", code == 0 and "CHECK" not in out, out)
+
+    # ---- fingerprint of the shared rules (the method sheet and the Worker's scripts)
+    store = {"w/method.md": b"Rule 1: revenue is the group figure.\n", "w/scripts/calc.py": b"print(1)\n"}
+    listing = {"w/scripts": ["calc.py"]}
+    it.try_read = lambda path: store.get(path.replace("\\", "/"))
+    it.list_files = lambda folder: sorted(listing.get(folder.replace("\\", "/").rstrip("/"), []))
+    rules = ["rules", "--method", "w/method.md", "--scripts", "w/scripts"]
+    code, out = call(it.main, rules + ["--out", "r1.txt"])
+    case("items/rules: the fingerprint of the method sheet and the scripts is saved",
+         code == 0 and has(files.get("r1.txt", ""), "  method.md", "  scripts/calc.py"), (out, files.get("r1.txt")))
+    code, out = call(it.main, rules + ["--out", "r2.txt", "--against", "r1.txt"])
+    case("items/rules: nothing changed since the last review", code == 0 and "no change" in out, out)
+    store["w/method.md"] = b"Rule 1: revenue is the chemicals segment figure.\n"
+    store["w/scripts/new.py"] = b"print(2)\n"
+    del store["w/scripts/calc.py"]
+    listing["w/scripts"] = ["new.py"]
+    code, out = call(it.main, rules + ["--out", "r3.txt", "--against", "r1.txt"])
+    case("items/rules: a changed method sheet and added or removed scripts are listed, and the run fails",
+         code == 1 and has(out, "CHANGED method.md", "ADDED   scripts/new.py", "REMOVED scripts/calc.py", "counts as changed"), out)
+    del store["w/method.md"]
+    code, out = call(it.main, rules + ["--out", "r4.txt"])
+    case("items/rules: a missing method sheet is a problem", code == 1 and "no method sheet" in out, out)
+
 
 # ================================================================ the open-items lister
 CHAT = """# REVIEW CHAT
@@ -665,6 +742,15 @@ def test_status(st):
          len(probs) == 3 and has(" ".join(probs), "Whose turn", "Last updated", "Max run time"), probs)
     probs, _ = st.check(BOARD.replace("23:50", "23:59"), None, T("2026-01-05 23:40"))
     case("status/check: a time in the future is reported", any("future" in p for p in probs), probs)
+    probs, _ = st.check(BOARD, CLEAN_CHAT.splitlines(), T("2026-01-05 23:52"), method_ok=False)
+    case("status/check: a missing method sheet after the Worker's first handover is a problem",
+         len(probs) == 1 and "method sheet" in probs[0], probs)
+    probs, _ = st.check(BOARD, CLEAN_CHAT.splitlines(), T("2026-01-05 23:52"), method_ok=True)
+    kickoff = BOARD.replace("yes, 2026-01-05 09:00", "no")
+    first_turn = BOARD.replace("| REVIEWER |", "| WORKER |").replace("2 · Checkpoint 1 · fix round 1 of 3", "0 (kickoff)")
+    early = [st.check(b, CLEAN_CHAT.splitlines(), T("2026-01-05 23:52"), method_ok=False)[0] for b in (kickoff, first_turn)]
+    case("status/check: the method sheet is not asked for when it is there, during kickoff, or in the Worker's first turn",
+         not probs and not any("method sheet" in p for ps in early for p in ps), (probs, early))
 
     def verdict(board, me, now, **kw):
         code, v, _ = st.tick(board, me, T(now), **kw)

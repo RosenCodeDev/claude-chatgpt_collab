@@ -7,14 +7,16 @@ It never writes anything: you still make every change yourself. Standard library
   python -B _collab/tools/status_tool.py check
         Run it after you overwrite STATUS.md. Problems (exit code 1): a missing field, a value that is not
         allowed, a time that cannot be read, more than 40 lines, or open-item counts that differ from what
-        open_items.py finds in REVIEW_CHAT.md. Notes are not errors.
+        open_items.py finds in REVIEW_CHAT.md. Once the Worker has handed over its first checkpoint, a missing
+        or empty method sheet (_collab/worker/method.md, PROTOCOL §10) is a problem too. Notes are not errors.
 
   python -B _collab/tools/status_tool.py tick --me claude        (or: --me codex)
         Run it at every auto-relay tick. It prints one VERDICT line (what applies now and what to do) and one
         line of facts. The rules themselves are in AUTO_RELAY.md -> Each tick. If it prints CANNOT DECIDE
         (exit code 2), read the top table of STATUS.md and decide yourself.
 
-Options: --status <path to STATUS.md>, --chat <path to REVIEW_CHAT.md>, --now "YYYY-MM-DD HH:MM" (for tests),
+Options: --status <path to STATUS.md>, --chat <path to REVIEW_CHAT.md>, --method <path to the method sheet>,
+--now "YYYY-MM-DD HH:MM" (for tests),
 --stale-ready 30 and --stale-progress 90 (minutes after which the other app counts as stuck).
 """
 import argparse
@@ -88,8 +90,8 @@ def my_role(board, me):
 
 
 # ---------------------------------------------------------------- check
-def check(text, chat_lines=None, now=None):
-    """Return (problems, notes)."""
+def check(text, chat_lines=None, now=None, method_ok=None):
+    """Return (problems, notes). method_ok: is the method sheet there and not empty? (None = not looked at)"""
     now = now or datetime.datetime.now()
     board = parse_board(text)
     problems, notes = [], []
@@ -150,6 +152,13 @@ def check(text, chat_lines=None, now=None):
                 problems.append("Open items says %s, but REVIEW_CHAT.md has %s (run open_items.py and copy its counts)"
                                 % (" · ".join("%s %d" % (k, got[k]) for k in open_items.COUNTED),
                                    " · ".join("%s %d" % (k, real[k]) for k in open_items.COUNTED)))
+    # The method sheet is written at W1 of the first checkpoint. From the Worker's first handover on, it must exist.
+    round_no = re.match(r"\s*(\d+)", board.get("Round", ""))
+    handed_over = whose in ("REVIEWER", "HUMAN REVIEW") or (round_no and int(round_no.group(1)) >= 1)
+    if method_ok is False and approved.startswith("yes") and handed_over:
+        problems.append("no method sheet: _collab/worker/method.md is missing or empty. The Worker writes it at W1 of the "
+                        "first checkpoint (PROTOCOL §10); every helper and the Reviewer work from it. If the rules of "
+                        "this job are kept in another file, method.md must still exist and hold them")
     return problems, notes
 
 
@@ -226,6 +235,7 @@ def main(argv=None):
     ap.add_argument("--me", help="tick: which app you are: claude or codex")
     ap.add_argument("--status", default=os.path.join(here, "..", "STATUS.md"))
     ap.add_argument("--chat", default=os.path.join(here, "..", "REVIEW_CHAT.md"))
+    ap.add_argument("--method", default=os.path.join(here, "..", "worker", "method.md"))
     ap.add_argument("--now", help='for tests: "YYYY-MM-DD HH:MM"')
     ap.add_argument("--stale-ready", type=int, default=30)
     ap.add_argument("--stale-progress", type=int, default=90)
@@ -256,7 +266,12 @@ def main(argv=None):
     chat_lines = None
     if os.path.exists(a.chat):
         chat_lines = open_items.read_lines(a.chat)
-    problems, notes = check(text, chat_lines, now)
+    try:
+        with open(a.method, "rb") as fh:
+            method_ok = bool(fh.read().strip())
+    except OSError:
+        method_ok = False
+    problems, notes = check(text, chat_lines, now, method_ok)
     for n in notes:
         print("note: " + n)
     if chat_lines is None:

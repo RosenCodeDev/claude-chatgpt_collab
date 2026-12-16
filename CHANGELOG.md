@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.8.0 (2026-12-16)
+Two gaps found by a second review of the first pilot's process files. Both were about enforcement: the right idea existed, but nothing checked it. Nothing is installed; the tool changes use the standard library only.
+- **Sizing the helpers (protocol §13, both roles, every kind of work):** a batch is sized by two measured loads, the text a helper must read and the results it must produce (fewer where each needs web research). Nobody assigns a label. With more than about 4 batches, one or two go first and the rest are sized from how they ended; a pilot checkpoint is that trial. Small jobs skip the trial and get no extra helpers.
+- **Work a helper can't finish:** in the pilot, 23 of 70 researchers ran out of web searches, and a cell left empty for that reason looked the same as "nothing found". Every helper brief now says: work in the order of importance, and mark what you couldn't finish as `Not finished`, never as a gap or a low rating. "Nothing found" must say what was searched.
+- **Item-list checker:** `check` fails while a `Not finished` row is in the list, and counts rows kept as `Not fully searched:` (Medium at most). `compare` counts a checker's `Not finished` row as `NOT CHECKED`, never as an agreement. `sample` warns; `list --confidence "Not finished"` gives the rows to re-send. New `batches` command: per batch file, the unfinished rows and whether the batch thinned toward its end (a hint for re-sizing). New `rules` command: a fingerprint of the method sheet and the Worker's scripts, and what changed since the last one.
+- **Second pass:** only the unfinished rows are re-sent, in small batches. What still can't be finished stays visible: in the deliverable in words, and counted and listed in a new "Not fully searched" section of `HUMAN_REVIEW.md`.
+- **Method sheet:** `status_tool.py check` reports a missing `_collab/worker/method.md` once the first checkpoint is handed over. The Reviewer runs `items_tool.py rules` at every review, so a change to the shared rules is found by script, even in a fresh chat.
+- **Kickoff:** one question when the work could run short: "If the agents can't cover everything, what matters most?" (BRIEF.md → "Priority if work runs short").
+- **Lessons that aren't scripts:** each `SCRIPTS.md` has a second table for rules a role had to add to its helper briefs mid-run, and the batch sizes that worked. The tool review reads it and can propose a wording change to the template.
+- **Self-test:** now 130 cases (was 112).
+- Not done, on purpose: "one item per helper" as a default, a fixed number of searches, light/medium/heavy labels, a separate agent that sizes the work. The starting sizes are guesses from one pilot; each project's trial corrects them.
+
 ## 1.7.0 (2026-12-14)
 Closes the gaps between what consulting work needs and what the fixed tools did, and says clearly what the agents may build for themselves. Nothing is installed: every addition uses libraries that were already in the bundled Python.
 - **Scripts written during a project (protocol §14, core rules):** writing a plain-text script with what's already on the computer is now stated as allowed. Each script lives in the role's own `scripts/` folder, is tested on a case with a known answer, and gets one line in `SCRIPTS.md`. The Reviewer never checks the Worker's numbers with the Worker's script. Needing a library or program that isn't there means asking, never installing.

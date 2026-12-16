@@ -30,6 +30,9 @@
 2. <criterion>
 3. <criterion>
 
+## Priority if work runs short
+<What matters most if the agents can't cover everything, most important first. Default: "the acceptance criteria, in order". Helpers work in this order. Anything they don't finish is reported as not finished, never as "nothing found" (PROTOCOL §13).>
+
 ## Decisions reserved for the human
 - <the agents must not decide this on their own>
 

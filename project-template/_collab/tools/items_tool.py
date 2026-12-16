@@ -8,10 +8,13 @@ and -B:
         Problems: missing or duplicate ids, blank required fields, placeholder evidence, confidence not
         High/Medium/Low, rows with too many or too few cells, and (with --expected, one id per line) expected
         items that are missing or extra. Prints counts per confidence. Exit code 1 if anything is wrong.
+        A row whose confidence is "Not finished" (a helper could not finish it, PROTOCOL §13) is listed and
+        fails the check: re-send it. A row kept as unfinished has evidence that starts "Not fully searched:"
+        and is Medium at most; those rows are counted.
   python -B items_tool.py merge   out.csv batch-01.csv batch-02.csv ...      (or "raw/cp1-batch-*.csv")
         Joins batch files that have the same columns into one list (out.csv must not be one of the inputs).
   python -B items_tool.py list    items.csv [--confidence High]
-        Prints the ids (optionally of one confidence level), one per line.
+        Prints the ids (optionally of one confidence level, or --confidence "Not finished"), one per line.
   python -B items_tool.py sample  items.csv --out sample.txt [--pct 10] [--min 10] [--all] [--seed N]
         Draws the sample to check blind: EVERY item that is not High, plus --pct percent of the High items
         but at least --min (all of them if there are fewer). --all takes every item (a pilot). Writes the ids
@@ -26,7 +29,19 @@ and -B:
         separate key file, so a referee cannot tell whose answer is whose. Exit code 1 if an item was not
         checked or a checked id is not in the answers.
         Text is compared ignoring case and extra spaces; numbers are compared as numbers (1,000 = 1000, and
-        the signs $ and % are ignored, so 12% = 12).
+        the signs $ and % are ignored, so 12% = 12). A checker's row marked "Not finished" is NOT CHECKED:
+        it never counts as an agreement or a disagreement.
+  python -B items_tool.py batches raw/cp1-batch-*.csv
+        One line per batch file: rows, "Not finished" rows, rows that are not High, and the length of the
+        evidence (or quote) in the first and the second half of the batch. A batch that thins toward its end
+        is marked CHECK: a hint that the batch was too big for one helper, not proof. Exit code 1 if a batch
+        is marked or has unfinished rows.
+  python -B items_tool.py rules   [--out rules-round-NN.txt] [--against rules-round-MM.txt]
+                                  [--method _collab/worker/method.md] [--scripts _collab/worker/scripts]
+        Fingerprint of the shared rules: the method sheet and every file in the Worker's scripts folder.
+        --out saves it; --against lists what was CHANGED, ADDED or REMOVED since the saved one. Exit code 1
+        if anything changed (every item that uses a changed rule or script counts as changed, PROTOCOL §10)
+        or if there is no method sheet.
   python -B items_tool.py numbers deliverable claims.csv [--columns claim,quote] [--years] [--small] [--out f.csv]
         Number tracing for a report, memo or deck: finds every number in the deliverable (a Word, PowerPoint,
         Excel or PDF file read with office_to_text.py, or a .md/.txt file) and lists each one that is in no row
@@ -43,16 +58,20 @@ import argparse
 import csv
 import datetime
 import glob
+import hashlib
 import io
 import math
 import os
 import random
 import re
 import secrets
+import statistics
 import sys
 import unicodedata
 
 LEVELS = ("High", "Medium", "Low")
+UNFINISHED = "Not finished"          # a helper could not finish this row: it is work to re-send, never an answer
+KEPT = "not fully searched:"         # how the evidence of a row starts when it stays unfinished after the second pass
 PLACEHOLDERS = {"-", "--", "n/a", "na", "none", "tbd", "todo", "?", "??", "...", "…", "null", "x"}
 TRANS = str.maketrans({"−": "-", "–": "-", "—": "-", "‘": "'", "’": "'",
                        "“": '"', "”": '"', " ": " "})
@@ -83,6 +102,26 @@ def write_text(path, text):
         die("cannot write %s: it is open in another program, or read-only. Close it and run again." % path)
     except OSError as e:
         die("cannot write %s (%s)" % (path, e.strerror or e))
+
+
+def try_read(path):
+    """The bytes of a file, or None if it is not there (tests replace this)."""
+    try:
+        with open(path, "rb") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+def list_files(folder):
+    """Every file under a folder, as paths relative to it with forward slashes (tests replace this)."""
+    out = []
+    for root, dirs, names in os.walk(folder):
+        dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+        for name in sorted(names):
+            if not name.endswith(".pyc"):
+                out.append(os.path.relpath(os.path.join(root, name), folder).replace(os.sep, "/"))
+    return out
 
 
 def read_text(path):
@@ -161,6 +200,19 @@ def by_id(table):
     return out
 
 
+def is_unfinished(value):
+    return re.sub(r"[\s_-]+", " ", (value or "").strip()).casefold() == "not finished"
+
+
+def row_unfinished(row, fields=()):
+    """True if the row's confidence, or one of the named fields, says Not finished."""
+    return is_unfinished(row.get("confidence")) or any(is_unfinished(row.get(f)) for f in fields)
+
+
+def evidence_col(cols):
+    return "evidence" if "evidence" in cols else ("quote" if "quote" in cols else None)
+
+
 def read_ids(path):
     """An id list: one id per line; blank lines and lines starting with # are skipped."""
     return [x.strip() for x in read_text(path).splitlines() if x.strip() and not x.lstrip().startswith("#")]
@@ -223,10 +275,20 @@ def cmd_check(a):
         problems.append("line %d: %d cell(s), but the header has %d. A comma inside a value that isn't in quotes? "
                         "Re-save this file with Python's csv module." % (ln_, n, len(cols)))
     seen, counts = {}, {k: 0 for k in LEVELS}
+    ev, unfinished, kept = evidence_col(cols), [], 0
     for n, row in zip(t.lines, rows):
         i = (row.get("id") or "").strip()
         if i:
             seen.setdefault(i, []).append(n)
+        if "confidence" in cols and is_unfinished(row.get("confidence")):
+            unfinished.append(i or "line %d" % n)
+            if not i:
+                problems.append("line %d (id ?): no id" % n)
+            continue  # unfinished work: its empty cells are expected, and it is reported once, below
+        if ev and (row.get(ev) or "").strip().casefold().startswith(KEPT):
+            kept += 1
+            if (row.get("confidence") or "").strip() == "High":
+                problems.append("line %d (id %s): a 'Not fully searched' row is Medium at most, not High" % (n, i or "?"))
         for c in required:
             if c in cols and not (row.get(c) or "").strip():
                 problems.append("line %d (id %s): blank %s" % (n, i or "?", c))
@@ -241,6 +303,11 @@ def cmd_check(a):
     for i, lines in seen.items():
         if len(lines) > 1:
             problems.append("duplicate id %s on lines %s" % (i, ", ".join(map(str, lines))))
+    if unfinished:
+        problems.append("%d item(s) NOT FINISHED: %s. A helper could not complete them, so they are not answers yet. "
+                        "Re-send only these in a second pass (PROTOCOL §13; list them with: list <file> --confidence "
+                        "\"Not finished\"). What still cannot be completed becomes Medium at most, with evidence that "
+                        "starts 'Not fully searched:', never 'nothing found'." % (len(unfinished), ", ".join(unfinished)))
     if a.expected:
         exp = read_ids(a.expected)
         exp_set = set(exp)
@@ -257,8 +324,10 @@ def cmd_check(a):
             problems.append("probably the same item written differently: expected '%s', the list has '%s' "
                             "(ids must match exactly: same slashes, capitals and spaces)" % (m, e))
         print("expected items: %d" % len(exp_set))
-    print("items: %d (unique ids %d) | High %d · Medium %d · Low %d"
-          % (len(rows), len(seen), counts["High"], counts["Medium"], counts["Low"]))
+    print("items: %d (unique ids %d) | High %d · Medium %d · Low %d%s%s"
+          % (len(rows), len(seen), counts["High"], counts["Medium"], counts["Low"],
+             " · Not finished %d" % len(unfinished) if unfinished else "",
+             " | not fully searched (kept): %d" % kept if kept else ""))
     if problems:
         print("PROBLEMS: %d" % len(problems))
         for p in problems:
@@ -299,7 +368,11 @@ def cmd_merge(a):
 def cmd_list(a):
     t = Table(a.file)
     for row in t.rows:
-        if a.confidence and (row.get("confidence") or "").strip() != a.confidence:
+        conf = (row.get("confidence") or "").strip()
+        if a.confidence == UNFINISHED:
+            if not is_unfinished(conf):
+                continue
+        elif a.confidence and conf != a.confidence:
             continue
         print((row.get("id") or "").strip())
     return 0
@@ -320,6 +393,10 @@ def cmd_sample(a):
         (high if (row.get("confidence") or "").strip() == "High" else other).append(i)
     if any(i.startswith("#") for i in order):
         warn("some ids start with '#'; id lists skip lines that start with '#', so those items cannot be sampled")
+    n_unfinished = sum(1 for row in t.rows if is_unfinished(row.get("confidence")))
+    if n_unfinished:
+        warn("%d item(s) are still marked 'Not finished'. Finish them first (second pass, PROTOCOL §13): "
+             "a blind check of work that is not done checks nothing." % n_unfinished)
     seed = a.seed if a.seed is not None else secrets.randbits(32)
     if a.all:
         chosen = set(order)
@@ -518,6 +595,7 @@ def cmd_compare(a):
     A = by_id(ans)
     many = len(checks) > 1
     dis, agree, notfound, checked = [], 0, [], []
+    gave_up, open_answers = [], []
     for t in checks:
         tag = os.path.basename(t.path)
         for row in t.rows:
@@ -526,6 +604,13 @@ def cmd_compare(a):
                 continue
             if i not in A:
                 notfound.append((i, tag))
+                continue
+            if row_unfinished(row, fields):
+                gave_up.append((i, tag))  # the checker did not finish: that is not an answer
+                continue
+            if row_unfinished(A[i], fields):
+                if i not in open_answers:
+                    open_answers.append(i)
                 continue
             checked.append(i)
             diffs = [f for f in fields if norm(A[i].get(f)) != norm(row.get(f))]
@@ -541,12 +626,20 @@ def cmd_compare(a):
     for m, e in near_misses([i for i, _ in notfound], list(A)):
         print("  hint: '%s' is probably '%s' written differently (ids must match exactly)" % (m, e))
     checked_set, dis_ids = set(checked), {d["id"] for d in dis}
+    for i in open_answers:
+        print("ANSWER NOT FINISHED %s (it is marked 'Not finished' in %s: finish it before it is checked)" % (i, ans.path))
+    unchecked = list(dict.fromkeys(i for i, _ in gave_up if i not in checked_set))
+    for i in unchecked:
+        tags = sorted({tag for j, tag in gave_up if j == i})
+        print("NOT CHECKED %s (the checker marked it 'Not finished'%s: re-send it in a smaller batch)"
+              % (i, " in %s" % ", ".join(tags) if many else ""))
     not_checked = []
     if a.expected:
         exp = list(dict.fromkeys(read_ids(a.expected)))
         not_checked = [i for i in exp if i not in checked_set]
         for i in not_checked:
-            print("NOT CHECKED %s" % i)
+            if i not in unchecked:
+                print("NOT CHECKED %s" % i)
         outside = [i for i in checked_set if i not in set(exp)]
         print("sample: %d id(s) in %s · %d checked · %d NOT CHECKED%s"
               % (len(exp), a.expected, len(exp) - len(not_checked), len(not_checked),
@@ -581,11 +674,116 @@ def cmd_compare(a):
         write_text(key_path, to_csv(["id", "field", "A_is", "B_is", "check_file"], key))
         print("referee file written to %s (%d row(s); give ONLY this file to the referees)" % (a.referee_out, len(ref)))
         print("key written to %s (which answer is A and which is B; never show it to a referee) | seed %d" % (key_path, seed))
-    if not_checked or notfound:
-        print("PROBLEMS: %d item(s) not checked, %d checked id(s) not in the answers. The blind check is not complete."
-              % (len(not_checked), len(notfound)))
+    missed = list(dict.fromkeys(not_checked + unchecked))
+    if missed or notfound or open_answers:
+        print("PROBLEMS: %d item(s) not checked, %d checked id(s) not in the answers%s. The blind check is not complete."
+              % (len(missed), len(notfound),
+                 ", %d answer(s) still 'Not finished'" % len(open_answers) if open_answers else ""))
         return 1
     return 0
+
+
+# ---------------------------------------------------------------- batches
+def cmd_batches(a):
+    """Did each batch stay even to its end? A hint for sizing the next batches (PROTOCOL §13)."""
+    total_rows = total_unfinished = marked = 0
+    paths = expand(a.files)
+    for p in paths:
+        t = Table(p)
+        if t.bad:
+            warn("%s has rows with the wrong number of cells (%s); its numbers below may be off" % (p, t.bad_text()))
+        ev = evidence_col(t.cols)
+        n = len(t.rows)
+        halves = (t.rows[: n // 2], t.rows[n // 2:])
+        unfinished = sum(1 for r in t.rows if is_unfinished(r.get("confidence")))
+        done = [[r for r in h if not is_unfinished(r.get("confidence"))] for h in halves]
+        not_high = [0, 0]
+        if "confidence" in t.cols:
+            not_high = [sum(1 for r in h if (r.get("confidence") or "").strip() != "High") for h in done]
+        length = [statistics.median(len((r.get(ev) or "").strip()) for r in h) if ev and h else None for h in done]
+        why = []
+        if n >= a.min_rows:
+            if length[0] is not None and length[1] is not None and length[0] >= 20 and length[1] < 0.6 * length[0]:
+                why.append("evidence in the second half is %d%% as long as in the first" % round(100 * length[1] / length[0]))
+            if (done[0] and done[1] and not_high[1] - not_high[0] >= 2
+                    and not_high[1] / len(done[1]) - not_high[0] / len(done[0]) >= 0.3):
+                why.append("rows that are not High: %d in the first half, %d in the second" % (not_high[0], not_high[1]))
+        finished = len(done[0]) + len(done[1])
+        text = "batch %s: %d rows · Not finished %d · not High %d%s" % (
+            os.path.basename(p), n, unfinished, sum(not_high),
+            " (%d%%)" % round(100 * sum(not_high) / finished) if finished else "")
+        if ev:
+            text += " · evidence length (%s) 1st half %s, 2nd half %s" % (
+                ev, *("-" if v is None else "%d" % round(v) for v in length))
+        else:
+            text += " · no evidence or quote column, so length was not compared"
+        if why:
+            text += "   CHECK: thinner toward the end (%s)" % "; ".join(why)
+            marked += 1
+        print(text)
+        total_rows += n
+        total_unfinished += unfinished
+    print("summary: %d batch(es) · %d rows · %d Not finished%s · %s"
+          % (len(paths), total_rows, total_unfinished,
+             " (%d%%)" % round(100 * total_unfinished / total_rows) if total_unfinished and total_rows else "",
+             "%d batch(es) marked" % marked if marked else "no batch thins toward its end"))
+    if total_rows and total_unfinished / total_rows > 0.2:
+        print("More than 1 in 5 rows are Not finished: these batches are too big for one helper. Stop, make the "
+              "batches smaller and add a priority order to the brief before you send more (PROTOCOL §13).")
+    if marked:
+        print("A mark is a hint, not proof (later rows can simply be harder). Read the end of each marked batch "
+              "yourself; if it is thinner, halve the batch size for what is still to send.")
+    return 1 if marked or total_unfinished else 0
+
+
+# ---------------------------------------------------------------- rules
+def cmd_rules(a):
+    """Fingerprint of the shared rules, so a change to them cannot go unnoticed between two reviews."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    method = a.method or os.path.join(here, "..", "worker", "method.md")
+    scripts = a.scripts or os.path.join(here, "..", "worker", "scripts")
+    mark = lambda data: hashlib.sha256(data).hexdigest()[:16]
+    now = {}
+    data = try_read(method)
+    no_method = data is None or not data.strip()
+    now["method.md"] = "MISSING" if no_method else mark(data)
+    for rel in list_files(scripts):
+        data = try_read(scripts.rstrip("/\\") + "/" + rel)
+        if data is not None:
+            now["scripts/" + rel] = mark(data)
+    if a.out:
+        head = ["# fingerprint of the shared rules, written by items_tool.py on %s" % datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+                "# method sheet: %s | scripts: %s" % (method, scripts)]
+        write_text(a.out, "\n".join(head + ["%s  %s" % (v, k) for k, v in now.items()]) + "\n")
+    changes = []
+    if a.against:
+        old = {}
+        for line in read_text(a.against).splitlines():
+            if line.strip() and not line.startswith("#") and "  " in line:
+                v, k = line.split("  ", 1)
+                old[k.strip()] = v.strip()
+        for k in now:
+            if k not in old or (old[k] == "MISSING" and now[k] != "MISSING"):
+                changes.append("ADDED   " + k)
+            elif old[k] != now[k] and now[k] != "MISSING":
+                changes.append("CHANGED " + k)
+        changes += ["REMOVED " + k for k in old if k not in now or (now[k] == "MISSING" and old[k] != "MISSING")]
+        for c in changes:
+            print(c)
+    print("shared rules: method sheet %s · %d script file(s)%s"
+          % ("MISSING" if no_method else "present", len(now) - 1, " -> %s" % a.out if a.out else ""))
+    code = 0
+    if no_method:
+        print("PROBLEM: no method sheet at %s (or it is empty). The Worker writes it at W1 of the first checkpoint; "
+              "every helper and the Reviewer work from it (PROTOCOL §10)." % method)
+        code = 1
+    if changes:
+        print("RULES CHANGED: %d. Every item that uses a changed rule or script counts as changed and is re-checked "
+              "(PROTOCOL §10)." % len(changes))
+        code = 1
+    elif a.against:
+        print("no change in the shared rules since %s" % a.against)
+    return code
 
 
 def main(argv=None):
@@ -593,7 +791,7 @@ def main(argv=None):
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("check"); p.add_argument("file"); p.add_argument("--expected"); p.add_argument("--require")
     p = sub.add_parser("merge"); p.add_argument("out"); p.add_argument("inputs", nargs="+")
-    p = sub.add_parser("list"); p.add_argument("file"); p.add_argument("--confidence", choices=LEVELS)
+    p = sub.add_parser("list"); p.add_argument("file"); p.add_argument("--confidence", choices=LEVELS + (UNFINISHED,))
     p = sub.add_parser("sample"); p.add_argument("file"); p.add_argument("--out", required=True)
     p.add_argument("--pct", type=float, default=10.0); p.add_argument("--min", type=int, default=10)
     p.add_argument("--all", action="store_true"); p.add_argument("--seed", type=int)
@@ -603,11 +801,15 @@ def main(argv=None):
     p.add_argument("--referee-out"); p.add_argument("--seed", type=int)
     p = sub.add_parser("numbers"); p.add_argument("deliverable"); p.add_argument("list"); p.add_argument("--columns")
     p.add_argument("--years", action="store_true"); p.add_argument("--small", action="store_true"); p.add_argument("--out")
+    p = sub.add_parser("batches"); p.add_argument("files", nargs="+"); p.add_argument("--min-rows", type=int, default=8)
+    p = sub.add_parser("rules"); p.add_argument("--out"); p.add_argument("--against")
+    p.add_argument("--method"); p.add_argument("--scripts")
     a = ap.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     return {"check": cmd_check, "merge": cmd_merge, "list": cmd_list, "sample": cmd_sample,
-            "diff": cmd_diff, "compare": cmd_compare, "numbers": cmd_numbers}[a.cmd](a)
+            "diff": cmd_diff, "compare": cmd_compare, "numbers": cmd_numbers,
+            "batches": cmd_batches, "rules": cmd_rules}[a.cmd](a)
 
 
 if __name__ == "__main__":

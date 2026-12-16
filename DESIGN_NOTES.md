@@ -1,6 +1,6 @@
 # Design notes: why it's built this way
 
-For the human and for future agents changing the system. First written for version 1.0.0 (2026-12-10); last updated for 1.7.0 (2026-12-14).
+For the human and for future agents changing the system. First written for version 1.0.0 (2026-12-10); last updated for 1.8.0 (2026-12-16).
 
 ## The problem
 
@@ -106,6 +106,25 @@ Both apps, and every producer, verifier, auditor and referee, read sources and c
 
 **Not changed, on purpose:** no library or program is installed to close a gap (no LibreOffice for drawing slides, no OCR, no scipy). Those gaps are written in the machine profile under "What this laptop can't do", so an agent says so instead of looking for a way round.
 
+## Sizing the helpers, and work a helper can't finish (1.8.0), and why
+
+**What the pilot showed** (found by a second review of its process files, 2026-12-16): 23 of the 70 company researchers ran out of web searches, 29 blind checks came back "inconclusive" for the same reason, and the Worker had to invent a search-budget rule and a gap-filling pass mid-run. Without that rule, a researcher that ran out would have left a "gap" cell that looks exactly like a company that discloses nothing. The rule stayed in that one project folder.
+
+**The design:** measure, try, stop honestly, deepen only where needed (protocol §13). It uses only what every project has: helpers, a brief and a register of results.
+
+| Rule | Problem it solves |
+|---|---|
+| A batch is sized by two measured loads: the text to read, and the results to produce (fewer where each needs web research) | "Split into batches" had no size. Too big, and helpers run out or get careless toward the end. Too small, and every extra helper re-reads the brief and the rules. Loads that are measured need no label, and fit a list, a report or a deck alike. |
+| With more than about 4 batches, one or two go first; a pilot checkpoint is that trial | What a helper can finish can't be worked out in advance: it depends on the app, the sources and the day. A trial costs nothing, because its output is real work. Small jobs skip it. |
+| `Not finished` is a state the scripts know: `check` fails on it, and `compare` counts a checker's unfinished row as not checked | "Say so if you run out" is only a sentence. A blind checker that also ran out would "agree" with a gap. Now unfinished work can't pass as an answer or as an agreement. |
+| A second pass re-sends only the unfinished rows; what still can't be done is kept as "Not fully searched", Medium at most, and listed for the human | Depth goes where it was missing, not everywhere. The human sees the difference between "nothing there" and "nobody finished looking". |
+| `items_tool.py batches` reports, per batch, the unfinished rows and whether the evidence thins toward the end | A helper that runs low doesn't always say so; its later rows just get weaker. The report gives the lead a measured hint for re-sizing. It is only a hint: later items can simply be harder. |
+| One kickoff question when the work could run short: "what matters most?" | The order in which a helper spends its effort is a business choice. In the pilot the Worker had to guess it. |
+| `status_tool.py check` reports a missing method sheet after the first handover; `items_tool.py rules` fingerprints the method sheet and the Worker's scripts | The method sheet was required by name, but no script looked for it. The Reviewer was told to notice changes to it, with nothing to compare against; in a fresh chat it couldn't know. (The pilot itself broke no rule here: it ran before the method sheet existed.) |
+| A second table in each `SCRIPTS.md` for brief rules added mid-run and batch sizes that worked; the tool review reads it | The tool review only looked for scripts, so a good rule invented in one project never reached the template. This is also how the starting sizes get corrected. |
+
+**The numbers are provisional.** 300,000 characters, 100 rows, 30 web rows, 4 batches and 1 in 5 are starting points, partly from one pilot. Each project corrects them by its own trial.
+
 ## Options rejected, and why
 
 | Option | Why not |
@@ -118,6 +137,10 @@ Both apps, and every producer, verifier, auditor and referee, read sources and c
 | A shared "examples" folder of scripts from past projects | Untested and possibly carrying client details; agents told not to trust it would ignore it or copy it. Replaced by the tool review on request (see the 1.7.0 section). |
 | Asking the human, at the end of each project, whether a script should become a tool | Most users can't judge code and won't remember earlier projects. Agents judge; the self-test is the gate. |
 | Installing a slide renderer (LibreOffice), OCR or statistics packages | Installing is banned by the safety rules, and the package sites are blocked. The gaps are written down and worked around honestly: the layout is measured, pictures are looked at, the human is told. |
+| "One item per helper" as the default, or a fixed number of web searches per helper | Right for heavy research, wasteful for light work: 300 files would mean 300 helpers, each re-reading the rules. The search limit differs by app and changes. |
+| Light / medium / heavy labels for the work | Someone has to assign them, and they only fit list-shaped work. Two measured loads do the same job for every kind of project. |
+| A separate agent that sizes the work | It would re-read what the lead already knows, and still couldn't know what only a trial shows. |
+| Rating every "nothing found" Medium, so that all are blind-checked | Safer, but it roughly doubles the checking on research with many gaps. Instead, "nothing found" must say what was searched, and unfinished work has its own state. |
 | Everything in global settings, no per-project files | Each project needs its own status board, chat and log. Those are how the two tools talk to each other. |
 
 ## Confirmed in the first pilot (2026-12-10/11; Worker = Claude Code in VS Code, Reviewer = Codex)
@@ -131,5 +154,8 @@ Both apps, and every producer, verifier, auditor and referee, read sources and c
 - That Codex loads `~/.codex/rules/collab-safety.rules`, and that its syntax is accepted. If Codex reports a rules error, delete that file; the written rules still apply.
 - How well the layout check's estimates match real decks: it was tested on decks built for the test, not yet on a client deck. Expect some false alarms and some misses, which is why the human still looks.
 - The Outlook `.msg` reader on real saved mail: it was tested only on message files built for the test from the published format.
+- Whether the starting sizes in protocol §13 are about right for each app. They're guesses until a project's trial has corrected them.
+- How often the batch report's `CHECK` mark is a real sign of a helper running low, and how often a false alarm.
+- A helper that runs out and doesn't say so is not caught by any script. Only the brief wording, the rule that "nothing found" needs evidence, and the blind checks stand against it.
 - Whether each app's subagents can save their own files (protocol §3). If they can't, the lead saves their output word for word, as before.
 - Whether Codex's built-in web search is switched on in its settings. If it isn't, Codex says so; it must not use the command line instead.
