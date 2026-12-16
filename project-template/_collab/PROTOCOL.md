@@ -40,10 +40,11 @@ These rules apply whichever tool fills a role (Claude Code, Codex or anything el
   - the evidence rule (§4);
   - the exact output format: rows for the item list (§10), plus any notes;
   - **where to save its output.**
-- **Helpers save their own output.** Each producer, verifier or auditor saves its output itself, to the file you name in your role's folder (`_collab/worker/raw/` or `_collab/reviewer/`). It then returns only a short summary: counts, its Medium and Low items, any problems, and how it ended (rows done, rows not finished and what stopped it, §13). Raw files are never edited afterwards. If your tool's helpers can't write files, save what they return yourself, word for word.
+- **Helpers save their own output.** Each producer, verifier or auditor saves its output itself, to the file you name in your role's folder (`_collab/worker/raw/` or `_collab/reviewer/`). Next to it, it saves a notes file (`<same name>-notes.md`) whose last line says how it ended (§13). It then returns only a short summary: counts, its Medium and Low items, and any problems. Raw files are never edited afterwards. If your tool's helpers can't write files, save what they return yourself, word for word.
 - **A helper that writes a script** follows §14, and names the script and how it tested it in its summary. You add the line to your `SCRIPTS.md`.
 - **Blind checks:** a checker subagent (the Worker's verifier, or the Reviewer's auditor) **never sees** the answer it is checking: no proposed result, no rationale, no confidence. It works from the source and the brief only. Its brief says so in these words: read only the sources, the method sheet and the files named in the brief; open nothing else in `_collab/` or `deliverables/` except the tools, because other answers are stored there; and say so in your summary if you saw another answer by accident.
 - **Random samples** are drawn by script: `items_tool.py sample <item list> --out <sample file>` takes every item that isn't High, plus a random share of the High items (Worker: `--pct 10 --min 10`; Reviewer: `--pct 20 --min 15`; a pilot: `--all`). The sample file records the rule and the random seed, so the draw can be repeated and audited. The Reviewer makes its own draw and never re-uses the Worker's.
+  - **The Worker aims its draw:** it adds `--batches <its batch files>`. The sample stays the same size, but half of its High items come first from the later rows of batches that hit a limit or thin out (§13), where work filled in without a full search hides. The Reviewer's draw stays plain random, because the error rate is measured from it.
 - **Every sampled item must come back.** Run `items_tool.py compare` with `--expected <sample file>`: it lists each sampled item that no checker returned (`NOT CHECKED`). Re-send those. An item that wasn't checked never counts as agreed. A checker's row marked `Not finished` (§13) is listed as `NOT CHECKED` too: a checker that ran out hasn't confirmed anything.
 - **Sample sizes** (always all items if there are fewer):
 
@@ -64,8 +65,7 @@ These rules apply whichever tool fills a role (Claude Code, Codex or anything el
 
 - **Every claim, placement, judgment or finding must cite evidence:** a quote, a heading, a cell, a slide title, a number, or a file and line. "It looks fine" isn't evidence.
 - **Names and locations aren't evidence.** A file's name or folder is a hint only. Read the content.
-- **"Nothing found" is a finding, and needs evidence like any other:** say what was searched or read.
-- **Not finished is never "nothing found".** If a helper stopped before it had looked properly (it ran out of searches, reading room or time, or a source was blocked or unreadable), the row is `Not finished` (§13). It is never a gap, a zero, a "no" or the lowest rating.
+- **"Nothing found" is a finding, and needs evidence like any other:** say what was searched or read. A row whose helper stopped before it had looked properly is `Not finished` (§13): never a gap, a zero, a "no" or the lowest rating.
 - **Check against a full read.** `office_to_text.py` shows only the first 30 rows of each Excel sheet unless you add `--full`. Its output then starts with `!!! TRUNCATED`. Whenever a value is checked against a spreadsheet, use `--full` (or read it with `openpyxl`/`pandas`). A summary read is never evidence that a value is right or missing.
 - **`!!! NOT READ` and `!!! PARTIAL` mean unverified, not absent.** The reader puts these lines at the top of its output when a file holds something the text doesn't show: pictures, embedded files, a chart without saved numbers, a password, an unsupported format, tracked changes. Look at that content another way (view the picture, or ask the human), or give the item Medium at most and say why. Never conclude that a source doesn't say something while such a line is unexplained.
 - **What the reader adds in brackets:** an Excel cell shows the stored value and then its meaning (`46096 [date 2026-03-15]`, `0.125 [12.5%]`, `[format: …]` for unusual number formats such as thousands or millions). Hidden rows, columns and slides are marked. Word tracked changes appear as `[deleted: …]` and `[inserted: …]`. PDF text carries `=== PAGE n` lines, so cite the page.
@@ -212,7 +212,7 @@ Every producer, verifier, auditor and referee gets it, so they all apply the sam
 
 **What counts as changed** (so fix rounds re-check the right things):
 - every row whose content differs between versions, found with `items_tool.py diff`. The Reviewer saves a copy of the list at each review (`_collab/reviewer/items-round-NN.csv`) and runs the diff itself. **It doesn't rely on the Worker's account of what changed;**
-- **plus every item that uses a shared rule, source, definition or generator script that changed.** For example, if the source used for revenue figures changes, all items using it count as changed, even if only 3 values moved. The Worker lists such shared changes in the handoff. The Reviewer finds them by script too: at every review it runs `items_tool.py rules --out _collab/reviewer/rules-round-NN.txt`, and from the second review on adds `--against` the previous round's file. That lists every change to `method.md` and to the files in `_collab/worker/scripts/` since its last review, even in a fresh chat.
+- **plus every item that uses a shared rule, source, definition or generator script that changed.** For example, if the source used for revenue figures changes, all items using it count as changed, even if only 3 values moved. The Worker lists such shared changes in the handoff. The Reviewer finds them by script too, even in a fresh chat: at every review, `items_tool.py rules` lists every change to `method.md` and to the files in `_collab/worker/scripts/` since its last review (ROLE_REVIEWER, R1).
 
 ## §11 Checking a document (a report, memo or deck)
 
@@ -241,22 +241,25 @@ The Worker runs all three before handing over. The Reviewer runs its own, indepe
 
 ## §13 Sizing the work, and big jobs
 
-A helper has limits: how much it can read, how many searches or tool steps it gets, and how long it stays careful. They differ by app and they change, so **measure them; don't assume them.** These rules hold for both roles and for every kind of work. A "result" is one row of the register: the item list, or the claims list (§10).
+A helper has limits: how much it can read, how many searches or tool steps it gets, and how long it stays careful. They differ by app and they change, so **measure them; don't assume them.** These rules hold for both roles and every kind of work. A "result" is one row of the register (§10).
 
 1. **Size each batch by two measured loads,** and write the sum in one line in your plan (`_collab/worker/plan.md`; the Reviewer in its `round-NN-integrity.md`).
-   - **Text to read:** about 300,000 characters of source text per helper. Measure it from the size of the reader's output files, and count a picture or a scanned page as one page of text.
-   - **Results to produce:** about 100 rows per helper, or about 30 where each row needs web research.
+   - **Text to read:** about 300,000 characters of source text per helper, measured from the reader's output files. A picture or a scanned page counts as one page of text.
+   - **Results to produce:** about 100 rows per helper. With web research: about 30 rows that share their sources (many fields of one company), about 10 if each row needs a search of its own.
    - **Don't split what one helper can finish.** If one item alone is over a cap, split its results into groups that share a source. Data too big to read (a sheet with thousands of rows) is worked by script (§14), not by more helpers.
-2. **Try before you fan out, when there's something to fan out.** With more than about 4 batches, send one or two first, including hard items, and see how they ended before you send the rest. A pilot checkpoint is that trial. With 4 batches or fewer, send them all.
-   - After the trial, and after each wave, run `items_tool.py batches <the batch files>`. It counts the `Not finished` rows, and marks a batch that thins toward its end with `CHECK`. That mark is a hint: read the end of that batch yourself.
+2. **Try before you fan out, when there's something to fan out.** With more than about 4 batches, send one or two first, including hard items, and see how they ended. A pilot checkpoint is that trial. With 4 batches or fewer, send them all.
+   - After the trial, and after each wave, run `items_tool.py batches <the batch files>`. It counts the `Not finished` rows and adds up the searches used. It marks a batch `CHECK` if it thins toward its end (with 4 or more batches: clearly more than the others do), or if its helper's closing line (rule 3) is missing, doesn't match the saved rows, or reports a limit while no row is marked.
+   - **A mark is a hint:** read the end of that batch yourself. Rows filled in without a full search are unfinished work: they go to the second pass.
    - **Everything finished, with room to spare:** the next batches may be up to twice as big.
-   - **Rows not finished, or a batch that really is thinner at its end:** halve the batch size, and put the order of importance in the brief.
+   - **Rows not finished, or a batch that really is thinner at its end:** halve the batch size.
    - **More than about 1 in 5 rows not finished:** stop sending, and re-size first.
-   - If your app shows what a helper used (tokens, tool calls), note it in the plan and size the next batches from it.
-3. **A helper that can't finish says so.** Every brief tells the helper to work in the order of importance (BRIEF.md → "Priority if work runs short", or the method sheet), to read what it has already found before it searches again, and to stop cleanly if it runs out of searches, reading room or time, or if a source is blocked or unreadable.
-   - Each row it didn't finish gets `Not finished` in `confidence`, and in `evidence` what was done and what stopped it. Its summary ends with how it ended.
+   - **Helpers that ran at the same time ran out, though the trial didn't:** a limit may be shared between them. Send fewer at a time.
+   - Size the next batches from what the helpers used: the searches in the report, and tokens or tool calls if your app shows them.
+3. **A helper that can't finish says so.** Every brief gives the order of importance (BRIEF.md → "Priority if work runs short", or the method sheet), and tells the helper to read what it has already found before it searches again.
+   - A row it couldn't finish (out of searches, reading room or time; a source blocked or unreadable) gets `Not finished` in `confidence`, and in `evidence` what was done and what stopped it.
+   - **Its notes file always ends with one line:** `Ended: done N, not finished N, hit a limit: yes/no, searches N, pages N` (`?` for a number it can't tell).
    - `items_tool.py check` fails while a `Not finished` row is in the list, and `compare` counts a checker's `Not finished` row as `NOT CHECKED`. Unfinished work can't pass as an answer or as an agreement.
-4. **Second pass: depth where it's needed.** Re-send only the unfinished rows (`items_tool.py list <file> --confidence "Not finished"`), in small batches, to fresh helpers. Tell them what was already tried, so they try other sources.
+4. **Second pass: depth where it's needed.** Re-send only the unfinished rows (`items_tool.py list <file> --confidence "Not finished"`), in small batches, to fresh helpers. Tell them what was already tried.
    - One second pass. A third only if something BRIEF.md names as a priority is still open.
    - **What still can't be finished stays visible.** The row keeps what was found, is Medium at most, and its evidence starts `Not fully searched:` with what was and wasn't done. The deliverable says so in words, never with an empty cell or "none found". `HUMAN_REVIEW.md` counts and lists these rows (`check` prints the count).
 

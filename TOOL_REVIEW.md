@@ -1,6 +1,6 @@
 # Tool review: turning what past projects needed into fixed tools
 
-**Last tool review:** never (the fixed tools so far come from the reviews of the system itself, versions 1.6.0, 1.7.0 and 1.8.0)
+**Last tool review:** never (the fixed tools so far come from the reviews of the system itself, versions 1.6.0, 1.7.0, 1.8.0 and 1.8.1)
 
 This is the **only** route by which something a project needed becomes a fixed tool in `project-template/_collab/tools/`.
 

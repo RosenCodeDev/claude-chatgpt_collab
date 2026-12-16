@@ -16,9 +16,14 @@ and -B:
   python -B items_tool.py list    items.csv [--confidence High]
         Prints the ids (optionally of one confidence level, or --confidence "Not finished"), one per line.
   python -B items_tool.py sample  items.csv --out sample.txt [--pct 10] [--min 10] [--all] [--seed N]
+                                  [--batches raw/cp1-batch-*.csv]
         Draws the sample to check blind: EVERY item that is not High, plus --pct percent of the High items
         but at least --min (all of them if there are fewer). --all takes every item (a pilot). Writes the ids
         to --out with the rule and the random seed, so the draw can be repeated and audited.
+        --batches (the Worker's own blind verification only): the sample stays the same size, but half of its
+        High items are drawn first from the later rows of batches that hit a limit or thin out (see "batches"),
+        then from the later rows of the other batches; the other half stays random. That is where work filled
+        in without a full search hides. The Reviewer never uses it: its error rate needs a plain random draw.
   python -B items_tool.py diff    old.csv new.csv [--ignore changed_in_round]
         Lists every item added, removed or changed between two versions, and which columns changed.
   python -B items_tool.py compare answers.csv checks.csv [more-checks.csv ...] --fields result[,col2...]
@@ -34,8 +39,14 @@ and -B:
   python -B items_tool.py batches raw/cp1-batch-*.csv
         One line per batch file: rows, "Not finished" rows, rows that are not High, and the length of the
         evidence (or quote) in the first and the second half of the batch. A batch that thins toward its end
-        is marked CHECK: a hint that the batch was too big for one helper, not proof. Exit code 1 if a batch
-        is marked or has unfinished rows.
+        is marked CHECK: a hint that the batch was too big for one helper, not proof. With 4 or more batches,
+        a batch is marked only if it drops clearly more than the others do: when the later rows are harder in
+        every batch, that is the work and not the helper. It also reads what each
+        helper said about how it ended: the last line that starts "Ended:" in <batch>-notes.md, in the form
+        "Ended: done N, not finished N, hit a limit: yes/no, searches N, pages N". CHECK too if that line is
+        missing, if its counts differ from the saved rows, or if it says a limit was hit while no row is marked
+        "Not finished". The summary adds up the searches used, for sizing the next batches. Exit code 1 if a
+        batch is marked or has unfinished rows.
   python -B items_tool.py rules   [--out rules-round-NN.txt] [--against rules-round-MM.txt]
                                   [--method _collab/worker/method.md] [--scripts _collab/worker/scripts]
         Fingerprint of the shared rules: the method sheet and every file in the Worker's scripts folder.
@@ -398,18 +409,43 @@ def cmd_sample(a):
         warn("%d item(s) are still marked 'Not finished'. Finish them first (second pass, PROTOCOL §13): "
              "a blind check of work that is not done checks nothing." % n_unfinished)
     seed = a.seed if a.seed is not None else secrets.randbits(32)
+    extra = ""
     if a.all:
         chosen = set(order)
         rule = "--all: every item (%d)" % len(order)
         k = len(high)
     else:
         k = min(len(high), max(a.min, math.ceil(len(high) * a.pct / 100.0)))
-        chosen = set(other) | set(random.Random(seed).sample(sorted(high), k))
+        rng = random.Random(seed)
         rule = ("every item that is not High (%d) + %g%% of the High items, at least %d -> %d of %d High"
                 % (len(other), a.pct, a.min, k, len(high)))
+        first = []
+        if a.batches:
+            # aim half of the High sample at the rows most likely to hide unfinished work (PROTOCOL §13): first the
+            # later rows of batches that hit a limit or thin out, then the later rows of the other batches
+            risk, late = set(), set()
+            for b in look_at_batches(expand(a.batches)):
+                (risk if b["at_risk"] else late).update(b["late_ids"])
+            taken = []
+            for tier in (risk, late - risk):
+                pool = sorted(i for i in high if i in tier)
+                take = max(0, min(k // 2 - len(first), len(pool)))
+                first += rng.sample(pool, take)
+                taken.append(take)
+            left_out = sum(1 for i in high if i in risk) - taken[0]
+            rule += (" | aimed with --batches %s: %d drawn first from the later rows of batches that hit a limit or thin "
+                     "out, %d from the later rows of the other batches, %d at random"
+                     % (" ".join(a.batches), taken[0], taken[1], k - len(first)))
+            if left_out > 0:
+                extra = ("%d more High row(s) in the later half of batches that hit a limit or thin out are not in this "
+                         "sample. Read the end of those batches (items_tool.py batches): rows filled in without a full "
+                         "search go to the second pass (PROTOCOL §13), not to a sample." % left_out)
+        rest = sorted(i for i in high if i not in set(first))
+        chosen = set(other) | set(first) | set(rng.sample(rest, k - len(first)))
     picked = [i for i in order if i in chosen]
-    again = "items_tool.py sample %s --out %s%s --seed %d" % (
-        a.file, a.out, " --all" if a.all else " --pct %g --min %d" % (a.pct, a.min), seed)
+    again = "items_tool.py sample %s --out %s%s%s --seed %d" % (
+        a.file, a.out, " --all" if a.all else " --pct %g --min %d" % (a.pct, a.min),
+        " --batches %s" % " ".join('"%s"' % b for b in a.batches) if a.batches and not a.all else "", seed)
     head = ["# sample drawn by items_tool.py from %s on %s" % (a.file, datetime.datetime.now().strftime("%Y-%m-%d %H:%M")),
             "# rule: " + rule,
             "# seed: %d   (to repeat this exact draw: %s)" % (seed, again),
@@ -418,6 +454,8 @@ def cmd_sample(a):
     print("sample: %d item(s) = %d not High + %d of %d High | seed %d -> %s"
           % (len(picked), len(picked) - sum(1 for i in picked if i in set(high)), sum(1 for i in picked if i in set(high)),
              len(high), seed, a.out))
+    if extra:
+        print(extra)
     return 0
 
 
@@ -684,55 +722,143 @@ def cmd_compare(a):
 
 
 # ---------------------------------------------------------------- batches
+ENDED = re.compile(r"^\W*ended\W{0,3}:", re.I)
+ENDED_FORM = "Ended: done N, not finished N, hit a limit: yes/no, searches N, pages N"
+
+
+def read_ending(batch_path):
+    """The helper's own closing line, the last 'Ended: ...' line of <batch>-notes.md. None if there is none."""
+    data = try_read(os.path.splitext(batch_path)[0] + "-notes.md")
+    if data is None:
+        return None
+    text = data.decode("utf-16") if data[:2] in (b"\xff\xfe", b"\xfe\xff") else data.decode("utf-8-sig", "replace")
+    line = None
+    for ln in text.splitlines():
+        if ENDED.match(ln):
+            line = ln
+    if line is None:
+        return None
+
+    def num(pattern):
+        m = re.search(pattern, line, re.I)
+        return int(m.group(1)) if m else None
+
+    limit = re.search(r"limit\W{0,4}(yes|no)\b", line, re.I)
+    return {"done": num(r"\bdone\D{0,3}(\d+)"), "unfinished": num(r"not[ _-]?finished\D{0,3}(\d+)"),
+            "limit": (limit.group(1).lower() == "yes") if limit else None,
+            "searches": num(r"search(?:es)?\D{0,3}(\d+)"), "pages": num(r"pages?\D{0,3}(\d+)")}
+
+
+def look_at_batch(p, min_rows=8):
+    """One batch file: its counts, what its helper said about how it ended, and the marks that follow."""
+    t = Table(p)
+    if t.bad:
+        warn("%s has rows with the wrong number of cells (%s); its numbers below may be off" % (p, t.bad_text()))
+    ev = evidence_col(t.cols)
+    n = len(t.rows)
+    halves = (t.rows[: n // 2], t.rows[n // 2:])
+    unfinished = sum(1 for r in t.rows if is_unfinished(r.get("confidence")))
+    done = [[r for r in h if not is_unfinished(r.get("confidence"))] for h in halves]
+    not_high = [0, 0]
+    if "confidence" in t.cols:
+        not_high = [sum(1 for r in h if (r.get("confidence") or "").strip() != "High") for h in done]
+    length = [statistics.median(len((r.get(ev) or "").strip()) for r in h) if ev and h else None for h in done]
+    # how much the batch drops from its first half to its second; judged in look_at_batches, against the others
+    ratio = jump = None
+    if n >= min_rows:
+        if length[0] is not None and length[1] is not None and length[0] >= 20:
+            ratio = length[1] / length[0]
+        if done[0] and done[1]:
+            jump = not_high[1] / len(done[1]) - not_high[0] / len(done[0])
+    finished = len(done[0]) + len(done[1])
+    text = "batch %s: %d rows · Not finished %d · not High %d%s" % (
+        os.path.basename(p), n, unfinished, sum(not_high),
+        " (%d%%)" % round(100 * sum(not_high) / finished) if finished else "")
+    if ev:
+        text += " · evidence length (%s) 1st half %s, 2nd half %s" % (
+            ev, *("-" if v is None else "%d" % round(v) for v in length))
+    else:
+        text += " · no evidence or quote column, so length was not compared"
+    marks = []
+    end = read_ending(p)
+    notes = os.path.basename(os.path.splitext(p)[0]) + "-notes.md"
+    hit = False
+    if end is None:
+        text += " · ended: not stated"
+        marks.append("the helper did not say how it ended (no 'Ended:' line in %s)" % notes)
+    elif end["done"] is None and end["unfinished"] is None and end["limit"] is None:
+        text += " · ended: unreadable"
+        marks.append("the closing line in %s could not be read (expected: %s)" % (notes, ENDED_FORM))
+    else:
+        hit = bool(end["limit"])
+        said = [("done %d", end["done"]), ("not finished %d", end["unfinished"]),
+                ("limit %s", None if end["limit"] is None else ("yes" if hit else "no")),
+                ("searches %d", end["searches"]), ("pages %d", end["pages"])]
+        text += " · ended: " + ", ".join(f % v for f, v in said if v is not None)
+        if end["done"] is not None and end["unfinished"] is not None and end["done"] + end["unfinished"] != n:
+            marks.append("it says it handled %d row(s), the file has %d" % (end["done"] + end["unfinished"], n))
+        if end["unfinished"] is not None and end["unfinished"] != unfinished:
+            marks.append("it says %d row(s) not finished, the file marks %d" % (end["unfinished"], unfinished))
+        if hit and not unfinished:
+            marks.append("it says it hit a limit, yet no row is marked Not finished: "
+                         "its later rows may be filled in without a full search")
+    return {"text": text, "rows": n, "unfinished": unfinished, "marks": marks, "hit": hit,
+            "ratio": ratio, "jump": jump, "not_high": not_high,
+            "searches": end["searches"] if end else None,
+            "late_ids": [(r.get("id") or "").strip() for r in halves[1]]}
+
+
+def look_at_batches(paths, min_rows=8):
+    """Every batch file, with 'thinner toward the end' judged against the other batches when there are 4 or more.
+    Later rows can simply be harder (the same fields in the same order in every batch): that shows in all of
+    them, so only a batch that drops clearly more than the typical one is marked."""
+    out = [look_at_batch(p, min_rows) for p in paths]
+    ratios = [b["ratio"] for b in out if b["ratio"] is not None]
+    jumps = [b["jump"] for b in out if b["jump"] is not None]
+    usual_ratio = min(1.0, statistics.median(ratios)) if len(ratios) >= 4 else 1.0
+    usual_jump = max(0.0, statistics.median(jumps)) if len(jumps) >= 4 else 0.0
+    for b in out:
+        thin = []
+        if b["ratio"] is not None and b["ratio"] < 0.6 * usual_ratio:
+            thin.append("evidence in the second half is %d%% as long as in the first%s" % (
+                round(100 * b["ratio"]), ", against %d%% in the other batches" % round(100 * usual_ratio) if usual_ratio < 1 else ""))
+        if b["jump"] is not None and b["not_high"][1] - b["not_high"][0] >= 2 and b["jump"] - usual_jump >= 0.3:
+            thin.append("rows that are not High: %d in the first half, %d in the second%s" % (
+                b["not_high"][0], b["not_high"][1],
+                ", a bigger step than in the other batches" if usual_jump > 0 else ""))
+        if thin:
+            b["marks"].insert(0, "thinner toward the end (%s)" % "; ".join(thin))
+        b["at_risk"] = bool(thin) or b["hit"]
+        if b["marks"]:
+            b["text"] += "   CHECK: " + "; ".join(b["marks"])
+    return out
+
+
 def cmd_batches(a):
-    """Did each batch stay even to its end? A hint for sizing the next batches (PROTOCOL §13)."""
-    total_rows = total_unfinished = marked = 0
+    """Did each batch stay even to its end, and does it match what its helper said? (PROTOCOL §13)"""
+    total_rows = total_unfinished = marked = searches = searched_rows = 0
     paths = expand(a.files)
-    for p in paths:
-        t = Table(p)
-        if t.bad:
-            warn("%s has rows with the wrong number of cells (%s); its numbers below may be off" % (p, t.bad_text()))
-        ev = evidence_col(t.cols)
-        n = len(t.rows)
-        halves = (t.rows[: n // 2], t.rows[n // 2:])
-        unfinished = sum(1 for r in t.rows if is_unfinished(r.get("confidence")))
-        done = [[r for r in h if not is_unfinished(r.get("confidence"))] for h in halves]
-        not_high = [0, 0]
-        if "confidence" in t.cols:
-            not_high = [sum(1 for r in h if (r.get("confidence") or "").strip() != "High") for h in done]
-        length = [statistics.median(len((r.get(ev) or "").strip()) for r in h) if ev and h else None for h in done]
-        why = []
-        if n >= a.min_rows:
-            if length[0] is not None and length[1] is not None and length[0] >= 20 and length[1] < 0.6 * length[0]:
-                why.append("evidence in the second half is %d%% as long as in the first" % round(100 * length[1] / length[0]))
-            if (done[0] and done[1] and not_high[1] - not_high[0] >= 2
-                    and not_high[1] / len(done[1]) - not_high[0] / len(done[0]) >= 0.3):
-                why.append("rows that are not High: %d in the first half, %d in the second" % (not_high[0], not_high[1]))
-        finished = len(done[0]) + len(done[1])
-        text = "batch %s: %d rows · Not finished %d · not High %d%s" % (
-            os.path.basename(p), n, unfinished, sum(not_high),
-            " (%d%%)" % round(100 * sum(not_high) / finished) if finished else "")
-        if ev:
-            text += " · evidence length (%s) 1st half %s, 2nd half %s" % (
-                ev, *("-" if v is None else "%d" % round(v) for v in length))
-        else:
-            text += " · no evidence or quote column, so length was not compared"
-        if why:
-            text += "   CHECK: thinner toward the end (%s)" % "; ".join(why)
-            marked += 1
-        print(text)
-        total_rows += n
-        total_unfinished += unfinished
-    print("summary: %d batch(es) · %d rows · %d Not finished%s · %s"
+    for b in look_at_batches(paths, a.min_rows):
+        print(b["text"])
+        marked += 1 if b["marks"] else 0
+        total_rows += b["rows"]
+        total_unfinished += b["unfinished"]
+        if b["searches"] is not None:
+            searches += b["searches"]
+            searched_rows += b["rows"]
+    print("summary: %d batch(es) · %d rows · %d Not finished%s · %s%s"
           % (len(paths), total_rows, total_unfinished,
              " (%d%%)" % round(100 * total_unfinished / total_rows) if total_unfinished and total_rows else "",
-             "%d batch(es) marked" % marked if marked else "no batch thins toward its end"))
+             "%d batch(es) marked" % marked if marked else "no batch marked",
+             " · searches used %d for %d rows (%.1f per row)" % (searches, searched_rows, searches / searched_rows)
+             if searched_rows else ""))
     if total_rows and total_unfinished / total_rows > 0.2:
         print("More than 1 in 5 rows are Not finished: these batches are too big for one helper. Stop, make the "
               "batches smaller and add a priority order to the brief before you send more (PROTOCOL §13).")
     if marked:
         print("A mark is a hint, not proof (later rows can simply be harder). Read the end of each marked batch "
-              "yourself; if it is thinner, halve the batch size for what is still to send.")
+              "yourself. Rows filled in without a full search are unfinished work: re-send them in the second pass, "
+              "and halve the batch size for what is still to send.")
     return 1 if marked or total_unfinished else 0
 
 
@@ -795,6 +921,7 @@ def main(argv=None):
     p = sub.add_parser("sample"); p.add_argument("file"); p.add_argument("--out", required=True)
     p.add_argument("--pct", type=float, default=10.0); p.add_argument("--min", type=int, default=10)
     p.add_argument("--all", action="store_true"); p.add_argument("--seed", type=int)
+    p.add_argument("--batches", nargs="+")
     p = sub.add_parser("diff"); p.add_argument("old"); p.add_argument("new"); p.add_argument("--ignore", default="changed_in_round")
     p = sub.add_parser("compare"); p.add_argument("answers"); p.add_argument("checks", nargs="+")
     p.add_argument("--fields", required=True); p.add_argument("--out"); p.add_argument("--expected")

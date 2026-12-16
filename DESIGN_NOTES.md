@@ -1,6 +1,6 @@
 # Design notes: why it's built this way
 
-For the human and for future agents changing the system. First written for version 1.0.0 (2026-12-10); last updated for 1.8.0 (2026-12-16).
+For the human and for future agents changing the system. First written for version 1.0.0 (2026-12-10); last updated for 1.8.1 (2026-12-16).
 
 ## The problem
 
@@ -123,7 +123,25 @@ Both apps, and every producer, verifier, auditor and referee, read sources and c
 | `status_tool.py check` reports a missing method sheet after the first handover; `items_tool.py rules` fingerprints the method sheet and the Worker's scripts | The method sheet was required by name, but no script looked for it. The Reviewer was told to notice changes to it, with nothing to compare against; in a fresh chat it couldn't know. (The pilot itself broke no rule here: it ran before the method sheet existed.) |
 | A second table in each `SCRIPTS.md` for brief rules added mid-run and batch sizes that worked; the tool review reads it | The tool review only looked for scripts, so a good rule invented in one project never reached the template. This is also how the starting sizes get corrected. |
 
-**The numbers are provisional.** 300,000 characters, 100 rows, 30 web rows, 4 batches and 1 in 5 are starting points, partly from one pilot. Each project corrects them by its own trial.
+**The numbers are provisional.** 300,000 characters, 100 rows, 30 or 10 web rows, 4 batches and 1 in 5 are starting points, partly from one pilot. Each project corrects them by its own trial.
+
+### Added in 1.8.1: the helper that runs out and doesn't say so
+
+| Rule | Problem it solves |
+|---|---|
+| Every helper's notes file ends with one line: `Ended: done N, not finished N, hit a limit: yes/no, searches N, pages N`. `items_tool.py batches` reads it, and marks a batch whose line is missing, doesn't match its rows, or reports a limit while no row is marked `Not finished` | In the pilot, 16 researchers wrote in their notes that they had run out of searches, but only 7 of them said so on any row. The admission was in the file; nothing compared it with the rows. Asking for a count also makes a helper say "0 not finished" outright, which is harder to get wrong than leaving something out. |
+| The Worker's blind-check sample is aimed (`sample --batches`): same size, but half of its High items come first from the later rows of batches that hit a limit or thin out, then from the later rows of the other batches | A row filled in without a full search and rated High had a 1 in 10 chance of a blind check. In the pilot, 10 of the 11 rows that admitted a search limit were in the last third of the helper's list of 32. Aiming costs nothing: the sample is no bigger. |
+| The Reviewer's sample stays plain random | The error rate shown to the human is measured from it. An aimed sample would overstate it. The Reviewer runs `batches` on the Worker's files instead. |
+| With 4 or more batches, "thinner toward the end" is judged against the other batches, not on each batch alone | Run on a copy of the pilot's 70 researcher files, the 1.8.0 rule marked 29 of them, 24 of which had not run out: the later fields were simply harder in every file. Judged against the typical batch, 1 is marked. A mark that fires on four batches in ten sends the lead to read them all, and is soon ignored. |
+| The searches each helper used are added up by `batches` | Sizing by "rows" hides what really runs out. With the count in the report, the next batches, and later the template's starting numbers, are set from a measurement. |
+
+**What the pilot's files say about the web number** (measured 2026-12-16, read-only, 70 researcher files of 32 fields each, one company per helper):
+- Of the first 14 researchers, all started in the same minute, 13 said they ran out of searches. Of the other 56, at most 3 mention any limit. That includes 7 sent nine minutes later with exactly the same brief, none of whom ran out.
+- So neither the batch size nor the wording of the brief explains the first wave: both were the same for researchers who finished. The files can't say what did. The likeliest cause is a limit shared by helpers that run at the same time, which is why protocol §13 now says to send fewer at a time when that pattern shows.
+- What it does show: at about 30 web rows that share their sources, 53 of 56 helpers finished. So 30 stays the starting size for such rows. It also shows that the limit can't be predicted, only measured, and that sending 14 helpers before seeing how one ended is what the trial rule prevents.
+- The pilot has no case of rows that each need a search of their own. The "about 10" for those is a guess, set low because the one researcher that counted reported 6 searches for its 32 fields.
+
+**Still true:** no script can know what a helper never looked for. These checks catch a helper that admits a limit anywhere, and raise the odds of a second look where it doesn't. They don't remove the risk.
 
 ## Options rejected, and why
 
@@ -155,7 +173,9 @@ Both apps, and every producer, verifier, auditor and referee, read sources and c
 - How well the layout check's estimates match real decks: it was tested on decks built for the test, not yet on a client deck. Expect some false alarms and some misses, which is why the human still looks.
 - The Outlook `.msg` reader on real saved mail: it was tested only on message files built for the test from the published format.
 - Whether the starting sizes in protocol §13 are about right for each app. They're guesses until a project's trial has corrected them.
-- How often the batch report's `CHECK` mark is a real sign of a helper running low, and how often a false alarm.
-- A helper that runs out and doesn't say so is not caught by any script. Only the brief wording, the rule that "nothing found" needs evidence, and the blind checks stand against it.
+- Whether the batch report's "thinner toward the end" mark ever catches a real case. On a copy of the pilot's files it marked none of the 16 researchers who wrote that they ran out: their evidence stayed as long as before. (The pilot had no confidence column, so its Confirmed/Inferred/Gap status stood in for it.) The closing-line check is the one that would have caught them.
+- A helper that runs out and says so nowhere is still not caught by any script. Since 1.8.1 the closing line and the aimed sample narrow that gap; the brief wording, the rule that "nothing found" needs evidence, and the blind checks cover the rest.
+- Whether helpers in each app reliably write the `Ended:` line, and can count their own searches. If a line is missing, `batches` marks the batch and the lead reads its end.
+- The "about 10 rows per helper where each needs its own search" start: no project has measured it yet.
 - Whether each app's subagents can save their own files (protocol §3). If they can't, the lead saves their output word for word, as before.
 - Whether Codex's built-in web search is switched on in its settings. If it isn't, Codex says so; it must not use the command line instead.

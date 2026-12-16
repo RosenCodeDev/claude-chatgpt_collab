@@ -603,6 +603,13 @@ def test_items(it):
     files["bt2.csv"] = (head + "".join("t%02d,x,%s,High\r\n" % (i, full % i) for i in range(5))
                         + "".join("t%02d,x,see p%d,Medium\r\n" % (i, i) for i in range(5, 9))
                         + "t09,,ran out of searches,Not finished\r\n")
+    # each helper's own closing line sits in <batch>-notes.md; the tests keep those in the same in-memory store
+    it.try_read = lambda path: ((files[path] if isinstance(files[path], bytes) else files[path].encode("utf-8"))
+                                if path in files else None)
+    files["bt1-notes.md"] = "All sources were readable.\nEnded: done 10, not finished 0, hit a limit: no, searches 4, pages 12\n"
+    files["bt2-notes.md"] = "Ended: done 9, not finished 1, hit a limit: yes, searches 8, pages ?\n"
+    files["bt3-notes.md"] = "Ended: done 7, not finished 3, hit a limit: yes, searches ?, pages ?\n"
+    files["btc-notes.md"] = "**Ended:** done 10 · not finished 0 · hit a limit: no\n"
     code, out = call(it.main, ["batches", "bt1.csv", "bt2.csv"])
     line = lambda name: next((ln for ln in out.splitlines() if name in ln), "")
     case("items/batches: an even batch gets no mark, a batch that thins toward its end is marked CHECK",
@@ -620,6 +627,91 @@ def test_items(it):
     case("items/batches: a claims list is read by its quote column", code == 1 and "CHECK" in out and "evidence length" in out, out)
     code, out = call(it.main, ["batches", "bt1.csv"])
     case("items/batches: a clean run says so and exits 0", code == 0 and "CHECK" not in out, out)
+
+    # ---- the helper's closing line ("Ended: ...") is read and cross-checked against the rows it saved
+    code, out = call(it.main, ["batches", "bt1.csv", "bt2.csv"])
+    case("items/batches: the helper's closing line is shown, and the searches used are added up",
+         has(line("bt1.csv"), "ended:", "searches 4") and has(line("bt2.csv"), "limit yes") and "searches used 12 for 20 rows" in out, out)
+    even = head + "".join("%s%02d,x,%s,High\r\n" % ("%s", i, full % i) for i in range(10))
+    files["bt4.csv"] = even % (("n",) * 10)
+    code, out = call(it.main, ["batches", "bt4.csv"])
+    case("items/batches: a batch whose helper did not say how it ended is marked CHECK",
+         code == 1 and has(out, "CHECK", "did not say how it ended", "bt4-notes.md"), out)
+    files["bt5.csv"] = even % (("s",) * 10)
+    files["bt5-notes.md"] = "Ended: done 10, not finished 0, hit a limit: yes, searches 9, pages 3\n"
+    code, out = call(it.main, ["batches", "bt5.csv"])
+    case("items/batches: a helper that says it hit a limit but marked no row 'Not finished' is marked CHECK",
+         code == 1 and has(out, "CHECK", "hit a limit", "no row is marked Not finished"), out)
+    files["bt6.csv"] = even % (("m",) * 10)
+    files["bt6-notes.md"] = "Ended: done 6, not finished 2, hit a limit: no, searches 2, pages 1\n"
+    code, out = call(it.main, ["batches", "bt6.csv"])
+    case("items/batches: a closing line whose counts do not match the saved rows is marked CHECK",
+         code == 1 and has(out, "CHECK", "handled 8 row(s), the file has 10", "2 row(s) not finished, the file marks 0"), out)
+    files["bt7.csv"] = even % (("w",) * 10)
+    files["bt7-notes.md"] = "Ended: all good\n"
+    code, out = call(it.main, ["batches", "bt7.csv"])
+    case("items/batches: a closing line without numbers is marked CHECK, with the expected wording",
+         code == 1 and has(out, "CHECK", "could not be read", "Ended: done N"), out)
+
+    # ---- with 4 or more batches, "thinner toward the end" is judged against the other batches: when the later
+    #      rows are harder in EVERY batch (the same fields in the same order), that is the work, not the helper
+    short = "see page %d"
+    for k in range(1, 7):
+        worse = k == 6
+        files["fl%d.csv" % k] = (head + "".join("f%d-%02d,x,%s,High\r\n" % (k, i, full % i) for i in range(5))
+                                 + "".join("f%d-%02d,x,%s,%s\r\n" % (k, i, full % i, "Medium" if (worse or i > 7) else "High")
+                                           for i in range(5, 10)))
+        files["fl%d-notes.md" % k] = "Ended: done 10, not finished 0, hit a limit: no, searches 3, pages 2\n"
+        files["fe%d.csv" % k] = (head + "".join("g%d-%02d,x,%s,High\r\n" % (k, i, full % i) for i in range(5))
+                                 + "".join("g%d-%02d,x,%s,High\r\n" % (k, i, "p1" if worse else (full % i)[:38]) for i in range(5, 10)))
+        files["fe%d-notes.md" % k] = "Ended: done 10, not finished 0, hit a limit: no, searches 3, pages 2\n"
+    code, out = call(it.main, ["batches", "fl1.csv"])
+    case("items/batches: with fewer than 4 batches, a batch is judged on its own (as before)", code == 1 and "CHECK" in out, out)
+    code, out = call(it.main, ["batches"] + ["fl%d.csv" % k for k in range(1, 6)])
+    case("items/batches: later rows that are harder in every batch are not marked", code == 0 and "CHECK" not in out, out)
+    code, out = call(it.main, ["batches"] + ["fl%d.csv" % k for k in range(1, 7)])
+    case("items/batches: a batch that drops much more than the other batches is the only one marked",
+         code == 1 and out.count("CHECK") == 1 and "CHECK" in line("fl6.csv") and "the other batches" in line("fl6.csv"), out)
+    code, out = call(it.main, ["batches"] + ["fe%d.csv" % k for k in range(1, 7)])
+    case("items/batches: evidence that is shorter at the end of every batch is not marked; a much shorter one is",
+         code == 1 and out.count("CHECK") == 1 and "CHECK" in line("fe6.csv"), out)
+
+    # ---- the blind-check sample is aimed first at the rows most likely to hide unfinished work
+    for name in "abcd":
+        files["sb-%s.csv" % name] = even % ((name,) * 10)
+        files["sb-%s-notes.md" % name] = "Ended: done 10, not finished 0, hit a limit: %s, searches 5, pages 2\n" % (
+            "yes" if name == "c" else "no")
+    files["sball.csv"] = head + "".join(files["sb-%s.csv" % n][len(head):] for n in "abcd") + "zz,x,p,Medium\r\n"
+    sb = ["--batches", "sb-a.csv", "sb-b.csv", "sb-c.csv", "sb-d.csv"]
+    risky = {"c%02d" % i for i in range(5, 10)}
+    late = lambda picked: sum(1 for x in picked if x != "zz" and int(x[1:]) >= 5)
+    draws = []
+    for seed in ("1", "2", "3", "4", "5", "6"):
+        code, out = call(it.main, ["sample", "sball.csv", "--out", "sb.txt", "--seed", seed] + sb)
+        draws.append((code, ids("sb.txt")))
+    case("items/sample --batches: the later rows of a batch that hit a limit are drawn first, the sample stays the same size",
+         all(c == 0 and risky <= set(d) and len(d) == 11 and "zz" in d for c, d in draws), draws)
+    case("items/sample --batches: the sample file records how the draw was aimed",
+         has(files.get("sb.txt", ""), "# rule:", "drawn first", "sb-a.csv"), files.get("sb.txt"))
+    call(it.main, ["sample", "sball.csv", "--out", "sb2.txt", "--seed", "6"] + sb)
+    case("items/sample --batches: the same seed repeats the aimed draw", ids("sb2.txt") == ids("sb.txt"), (ids("sb.txt"), ids("sb2.txt")))
+    files["sb-c-notes.md"] = "Ended: done 10, not finished 0, hit a limit: no, searches 5, pages 2\n"
+    draws = []
+    for seed in ("1", "2", "3", "4", "5", "6"):
+        code, out = call(it.main, ["sample", "sball.csv", "--out", "sb3.txt", "--seed", seed] + sb)
+        draws.append(ids("sb3.txt"))
+    case("items/sample --batches: with no batch marked, half the High sample still comes from the later rows of batches",
+         all(late(d) >= 5 and len(d) == 11 for d in draws) and len({tuple(d) for d in draws}) > 1, draws)
+    for name in "cd":
+        files["sb-%s-notes.md" % name] = "Ended: done 10, not finished 0, hit a limit: yes, searches 5, pages 2\n"
+    code, out = call(it.main, ["sample", "sball.csv", "--out", "sb4.txt", "--seed", "3"] + sb)
+    at_risk = {"%s%02d" % (n, i) for n in "cd" for i in range(5, 10)}
+    case("items/sample --batches: when more rows are at risk than the aimed half holds, it says how many are left out",
+         code == 0 and len(at_risk & set(ids("sb4.txt"))) >= 5 and has(out, "5 more", "not in this sample"), (out, ids("sb4.txt")))
+    c1, o1 = call(it.main, ["sample", "sball.csv", "--out", "sb5.txt", "--seed", "7"])
+    c2, o2 = call(it.main, ["sample", "big.csv", "--out", "sb6.txt", "--seed", "7"])
+    case("items/sample: without --batches the draw is the plain random one, unchanged",
+         c1 == 0 and "drawn first" not in files.get("sb5.txt", "") and ids("sb6.txt") == ids("s1.txt"), (o1, files.get("sb5.txt")))
 
     # ---- fingerprint of the shared rules (the method sheet and the Worker's scripts)
     store = {"w/method.md": b"Rule 1: revenue is the group figure.\n", "w/scripts/calc.py": b"print(1)\n"}

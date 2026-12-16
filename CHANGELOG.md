@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.1 (2026-12-16)
+Three follow-ups to 1.8.0, aimed at the one case it left open: a helper that runs out and doesn't say so. Nothing is installed; the tool changes use the standard library only.
+- **Closing line, checked by script:** every helper's notes file (`<batch>-notes.md`) ends with `Ended: done N, not finished N, hit a limit: yes/no, searches N, pages N`. `items_tool.py batches` reads it and marks a batch `CHECK` if the line is missing, if its counts differ from the saved rows, or if it reports a limit while no row is marked `Not finished`. In the pilot, 16 researchers admitted a search limit in their notes, and only 7 said so on a row.
+- **Aimed blind check (Worker only):** `items_tool.py sample --batches <batch files>` keeps the sample the same size, but draws half of its High items first from the later rows of batches that hit a limit or thin out, then from the later rows of the other batches. The Reviewer's draw stays plain random, because the error rate is measured from it; the Reviewer runs `batches` on the Worker's files instead.
+- **Fewer false alarms from the batch report:** with 4 or more batches, a batch is marked "thinner toward the end" only if it drops clearly more than the other batches do. Run on a copy of the pilot's 70 researcher files, the 1.8.0 rule marked 29 (24 of them had not run out: the later fields were simply harder); the new rule marks 1.
+- **Searches are counted:** `batches` adds up the searches the helpers used, so the next batches are sized from a measurement.
+- **Web starting size, checked against the pilot's files:** about 30 rows per helper where rows share their sources (unchanged: 53 of the 56 pilot researchers sent after the first wave finished at that size), about 10 where each row needs a search of its own (new, and a guess). In the first wave, 13 of 14 researchers started in the same minute ran out, while 7 sent nine minutes later with the same brief did not; so protocol §13 now says to send fewer helpers at a time when helpers that ran together run out.
+- **Wording:** repeated sentences in the protocol and role files were merged, so the new rules add little to their length (about 1% for the protocol plus one role file).
+- **Self-test:** now 145 cases (was 130).
+
 ## 1.8.0 (2026-12-16)
 Two gaps found by a second review of the first pilot's process files. Both were about enforcement: the right idea existed, but nothing checked it. Nothing is installed; the tool changes use the standard library only.
 - **Sizing the helpers (protocol §13, both roles, every kind of work):** a batch is sized by two measured loads, the text a helper must read and the results it must produce (fewer where each needs web research). Nobody assigns a label. With more than about 4 batches, one or two go first and the rest are sized from how they ended; a pilot checkpoint is that trial. Small jobs skip the trial and get no extra helpers.
