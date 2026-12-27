@@ -33,6 +33,7 @@ Every turn may run in a fresh session, possibly in a different tool. **Everythin
 3. If **Brief approved by human** is "no", the project is still in kickoff. Follow `_collab/KICKOFF.md`.
    - **If it's "yes" but Work mode is `not chosen yet`,** the human hasn't been shown the work-mode message. Don't start the turn. Do `_collab/KICKOFF.md` Step 6 now: the message is your whole reply. Then stop.
 4. Otherwise, read `_collab/PROTOCOL.md` in full, then your role file: `_collab/ROLE_WORKER.md` or `_collab/ROLE_REVIEWER.md`. Then read `_collab/BRIEF.md`. In a chat that has already read them, and hasn't been summarised since, re-read them only if the human changed them or you're unsure (protocol, top). If in doubt, read them.
+   - **If Work mode is `WORKER ONLY`:** the Worker works alone and never hands over to a Reviewer (`ROLE_WORKER.md` → "Worker-only mode"). The Reviewer takes no turns.
 5. Do your turn exactly as your role file says. End it by appending a handoff block to `REVIEW_CHAT.md` and overwriting `STATUS.md`.
 
 ## Plain-English commands from the human (act on the meaning, not the exact words)

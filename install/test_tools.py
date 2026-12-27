@@ -891,6 +891,9 @@ def test_status(st):
     case("status/tick: worker only switches the Reviewer's alarm off", "WORKER ONLY" in v and "remove your alarm" in v, v)
     code, v = verdict(solo_ok, "claude", "2026-01-06 00:05")
     case("status/tick: worker only keeps the Worker going", "MY TURN, READY" in v, v)
+    code, v = verdict(solo, "claude", "2026-01-06 00:45")
+    case("status/tick: in worker only, a Worker that handed over to a Reviewer is told to take the turn back, not to wait",
+         "HANDED TO A REVIEWER" in v and "never wait" in v and "PARTNER" not in v, v)
 
     code, v = verdict(BOARD, "codex", "2026-01-06 00:05")
     case("status/tick: my turn, ready (across midnight)", code == 0 and "MY TURN, READY" in v, v)

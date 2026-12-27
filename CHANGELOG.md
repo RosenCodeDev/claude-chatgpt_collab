@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.1 (2026-12-27)
+In worker-only mode, the Worker can no longer end up waiting for a Reviewer that never comes. Before, the exception sat only at the end of ROLE_WORKER.md, while three ordinary steps still said "hand over to the Reviewer".
+- **ROLE_WORKER.md:** a first line says to read Work mode before anything else, and that in worker-only mode the Worker never hands over or waits. The handoff step, the stage gate and the checkpoint step each carry the worker-only exception. AGENTS.md → "Taking a turn" says the same.
+- **Alarm check:** in worker-only mode, a Worker that handed over to a Reviewer anyway gets the verdict HANDED TO A REVIEWER at its next tick: take the turn back and carry on. Before, it would have counted the missing Reviewer as "not picking up" and kept waiting. `status_tool.py check` already refused a Reviewer's turn in worker-only mode.
+- **Self-test:** 157 cases (was 156).
+
 ## 1.11.0 (2026-12-27)
 The work-mode message is now a short status board, the same in both apps, worded the way the human chose. The app the kickoff runs in is the Worker by default. Nothing is installed; the tool change uses the standard library only.
 - **The message (KICKOFF.md Step 6)** has one line per app:

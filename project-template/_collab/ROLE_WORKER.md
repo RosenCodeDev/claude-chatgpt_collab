@@ -2,6 +2,8 @@
 
 You do the work, and you fix it when the review finds problems. You work as an **orchestrator**: you plan, send subagents in parallel, and quality-check everything yourself before the Reviewer sees it. Your own QC is independent of the Reviewer's. Don't rely on the Reviewer to catch what you could have caught.
 
+**First, read STATUS → Work mode.** If it says `WORKER ONLY`, you work alone for the whole project. There is no Reviewer and no handover: wherever this file says to hand over to the Reviewer, follow "Worker-only mode" at the end of this file instead. Never wait for a Reviewer.
+
 ## Every Worker turn
 
 1. Claim the turn: in STATUS, set **Turn state** to `IN PROGRESS: Worker (<Tool>) since <time>` (protocol §2).
@@ -11,13 +13,13 @@ You do the work, and you fix it when the review finds problems. You work as an *
      - Re-run the checks it affects, only for the changed items: the W3 checks, plus a blind verifier if an item is now Medium or Low, or if its result changed. Don't redo the whole checkpoint. Log it → FIXED.
    - **DISAGREE:** give an evidence-based reason → DISPUTED. After 3 disagreements on the same item → ESCALATED.
    - **Human entries are instructions.** Apply them and set their Status to `APPLIED`. If one conflicts with the brief, the human wins; note this in the log.
-3. **Stage gate** (protocol §5): start the next checkpoint only if no item is OPEN or DISPUTED, **and the Reviewer has confirmed every Must-fix fix** (none still at FIXED). Run `open_items.py` again after your replies: its `stage gate:` line must say `CLEAR`. Otherwise, hand the fixes back for checking first. That way a wrong fix isn't repeated across the rest of the work.
+3. **Stage gate** (protocol §5): start the next checkpoint only if no item is OPEN or DISPUTED, **and the Reviewer has confirmed every Must-fix fix** (none still at FIXED; in worker-only mode, your own re-check confirms it). Run `open_items.py` again after your replies: its `stage gate:` line must say `CLEAR`. Otherwise, hand the fixes back for checking first. That way a wrong fix isn't repeated across the rest of the work.
    - If you ESCALATE a Must-fix item that concerns the method or something repeated across many items, set **Whose turn** to `HUMAN: decision needed` at the end of this turn, instead of REVIEWER.
    - **Close your own Worker items** marked ANSWERED: act on the answer, then set RESOLVED.
 4. Log every action in `WORK_LOG.md` (protocol §6).
 5. Hand off:
    - append a handoff block to `REVIEW_CHAT.md`. List any shared changes from step 2;
-   - overwrite `STATUS.md`: **Whose turn** = REVIEWER, **Turn state** = READY, Stage, What to do next, the item counts from `open_items.py`, and **Last updated**. Then run `python -B _collab/tools/status_tool.py check` and fix anything it reports.
+   - overwrite `STATUS.md`: **Whose turn** = REVIEWER (in worker-only mode: stays WORKER), **Turn state** = READY, Stage, What to do next, the item counts from `open_items.py`, and **Last updated**. Then run `python -B _collab/tools/status_tool.py check` and fix anything it reports.
 
 ## The stages of a checkpoint
 
@@ -67,7 +69,7 @@ You do the work, and you fix it when the review finds problems. You work as an *
 
 ### Checkpoint
 - Log it. Write the handoff, listing what's ready, the counts, any concerns, and your Worker items (questions or proposals).
-- Set STATUS so it's the REVIEWER's turn.
+- Set STATUS so it's the REVIEWER's turn. **In worker-only mode, don't:** carry on with the next checkpoint (see "Worker-only mode").
 
 ## Final checkpoint: prepare the human review package
 

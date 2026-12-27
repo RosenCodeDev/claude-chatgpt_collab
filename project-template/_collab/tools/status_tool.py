@@ -241,6 +241,10 @@ def tick(text, me, now=None, stale_ready=30, stale_progress=90):
         return cannot(why)
     if mine == "Reviewer" and board.get("Work mode", "").startswith("WORKER ONLY"):
         return 0, ("VERDICT: WORKER ONLY (the human chose no Reviewer) -> remove your alarm, reply in one line, stop."), facts
+    if mine == "Worker" and board.get("Work mode", "").startswith("WORKER ONLY") and turn == "Reviewer":
+        return 0, ("VERDICT: WORKER ONLY, BUT HANDED TO A REVIEWER (there is none; never wait for it) -> set Whose turn "
+                   "back to WORKER, Turn state READY, then take the turn: carry on with the next checkpoint, or finish "
+                   "with HUMAN_REVIEW.md (ROLE_WORKER.md -> Worker-only mode)."), facts
     ip = IN_PROGRESS.match(state)
     if state != "READY" and not ip:
         return cannot("Turn state is '%s'" % state)

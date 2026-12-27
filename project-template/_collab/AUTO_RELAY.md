@@ -68,6 +68,7 @@ Keep idle ticks cheap. Run `python -B _collab/tools/status_tool.py tick --me cla
 
 0. **The brief is approved but Work mode is `not chosen yet`** (the tool says WORK MODE NOT CHOSEN) → don't take a turn. Reply with the work-mode message from `KICKOFF.md` Step 6, follow that step, and stop.
 0b. **Work mode is `WORKER ONLY` and you're the Reviewer** (the tool says WORKER ONLY) → remove your alarm. Reply "Worker only: no review in this project; my alarm is off." Stop.
+0c. **Work mode is `WORKER ONLY`, you're the Worker, and Whose turn says REVIEWER** (the tool says HANDED TO A REVIEWER) → there's no Reviewer, so never wait. Set **Whose turn** back to WORKER and **Turn state** to READY, then take the turn (`ROLE_WORKER.md` → "Worker-only mode").
 1. **Auto-relay is OFF or PAUSED** → remove your alarm. Reply in one line, for example "Relay paused by the human; my alarm is off." Stop.
 2. **Whose turn is `HUMAN REVIEW` or starts with `HUMAN`** → remove your alarm. Reply "Waiting for the human: <reason>; my alarm is off." Stop.
 3. **It's your role's turn:**
