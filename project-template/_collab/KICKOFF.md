@@ -19,7 +19,7 @@ Cover all of these. Skip anything the human has already told you.
    - **If the work could run short** (web research, or a lot of material), also ask: "If the agents can't cover everything, what matters most?" Write the answer in the brief under **Priority if work runs short**. Default: the acceptance criteria, in order. The agents look into those things first, and they still report what they didn't finish.
 7. **Decisions reserved for the human:** what the agents must never decide on their own.
 8. **Sensitive content:** client names, personal data or anything confidential in the inputs? Note how it should be handled.
-9. **Roles:** who is the Worker and who is the Reviewer? Default: Worker = Claude Code, Reviewer = Codex. Either way works.
+9. **Roles:** **the app running this kickoff is the Worker, and the other app is the Reviewer**, unless the human explicitly says otherwise. Don't ask about it: state it in the summary ("I'll be the Worker, Codex the Reviewer"), so the human can change it if they want. Either way works.
 10. **Checkpoints:** propose 1–3. A typical set is Checkpoint 1 = plan or first draft, and Checkpoint 2 = final version.
    - **For large, repetitive tasks** (for example, research on 100 companies), recommend making **Checkpoint 1 a small pilot batch**, about 10% of the items. The Reviewer checks every pilot item, and the rest of the work starts only after the pilot's fixes are confirmed.
    - That way the Reviewer catches a systematic mistake (a wrong method, source or format) before it's repeated 100 times.
@@ -85,20 +85,30 @@ Tell the human exactly what to do, in plain words:
    - Then follow `AUTO_RELAY.md` → Starting, steps 2–3 (Auto-relay ON and your own alarm), but **not** its steps 4–5. The message below replaces them.
 2. Record a Human entry `H0.1 Brief approved` in REVIEW_CHAT.md, with `**Status:** NOTED`, and the line `Work mode: COLLAB (default); work-mode message shown.`
 3. Run `python -B _collab/tools/status_tool.py check`. It must say STATUS OK.
-4. **Your whole reply to the human is the message below.** Fill in the `<…>` parts and keep every other word.
+4. **Your whole reply to the human is the work-mode message: the status board below.** It's the same format in both apps, and the same in `AUTO_RELAY.md` → Starting.
+   - **Names come from STATUS Roles,** never from memory. `<Worker app>` and `<Reviewer app>` are `Claude Code` or `Codex`. Check which one you are (the app you're running in) against Roles before writing.
+   - **Your own line says `on, …`.** If your alarm is still waiting for the human's OK, write `waiting for your OK above` instead of `on`. If you have no alarm tool, write `type /loop … (see AUTO_RELAY.md)`.
+   - **The other app's line** says `type **start auto-relay** there to switch it on.` If the other app is the Worker, add `The work starts there.`
    - **Write it as plain text in the chat.** Never put it only in a button, a question box, a summary card or a task list. If your app also shows answer buttons, they come after it. An "approve" button never stands in for this message.
    - **End your reply there. Don't start the work in the same reply.** Your alarm starts the first turn at its next tick.
-   - If you couldn't create your alarm (for example, no scheduling tool), replace the first bullet with the `/loop` line from `AUTO_RELAY.md`.
 
-> **The brief is approved. The agents will now work as a team: collab mode, with auto-relay (the default).**
+**The work-mode message, if you're the Worker:**
+
+> **Brief approved. Mode: collab with auto-relay (default).**
 >
-> - **My side is on.** I'm **<this app>**, the **<Worker / Reviewer>**, and my alarm is on: it checks every <check interval> minutes and takes my turns by itself.
-> - **One step for you:** open this folder in **<the other app>** and type **start auto-relay**. Approve its alarm if it asks. Until you do, the work stops when it reaches the <Reviewer / Worker>.
-> - **Then you can leave.** Keep the laptop awake and both apps open. The two apps take turns on their own and come back to you when the work is ready for your review, when they need a decision, or after <max run time> at most.
+> - <Worker app> (Worker): on, starting in a few minutes.
+> - <Reviewer app> (Reviewer): type **start auto-relay** there to switch it on.
 >
-> **Don't want collab mode?** Type **worker only**. **<the Worker's app>** then does the whole job alone, without the Reviewer's independent check, and you don't need **<the other app>** for this project.
+> To work without <Reviewer app> (Reviewer), type **worker only** here.
+
+**If you're the Reviewer:**
+
+> **Brief approved. Mode: collab with auto-relay (default).**
 >
-> At any time you can also type **status**, **pause** or **resume**.
+> - <Worker app> (Worker): type **start auto-relay** there to switch it on. The work starts there.
+> - <Reviewer app> (Reviewer): on, checking each stage when <Worker app> hands it over.
+>
+> To work without <Reviewer app> (Reviewer), type **worker only** here.
 
 **If the human then says "worker only"** (or "no collab", "no reviewer", "no relay"): follow `AUTO_RELAY.md` → "Worker only".
 

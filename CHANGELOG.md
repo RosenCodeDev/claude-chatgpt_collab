@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.11.0 (2026-12-27)
+The work-mode message is now a short status board, the same in both apps, worded the way the human chose. The app the kickoff runs in is the Worker by default. Nothing is installed; the tool change uses the standard library only.
+- **The message (KICKOFF.md Step 6)** has one line per app:
+  > **Brief approved. Mode: collab with auto-relay (default).**
+  > - <Worker app> (Worker): on, starting in a few minutes.
+  > - <Reviewer app> (Reviewer): type **start auto-relay** there to switch it on.
+  >
+  > To work without <Reviewer app> (Reviewer), type **worker only** here.
+
+  If the approval comes in the Reviewer's app, the lines swap ("…switch it on. The work starts there." / "on, checking each stage when <Worker app> hands it over."). The app names always come from STATUS Roles.
+- **The Reviewer reminds too:** the reply to "start auto-relay" (AUTO_RELAY.md → Starting) uses the same board. The headline is "Both sides on" once both alarms are on, with "You can leave now"; otherwise it's "Auto-relay on". "Worker only" is answered with a worker-only board. The turn starts at the next tick, never in the same reply.
+- **The check fills in the names:** `status_tool.py check` now prints both versions of the message, with the real app names taken from Roles. The self-test checks that they match KICKOFF.md word for word, and that the names swap when Codex is the Worker.
+- **Roles by default (KICKOFF item 9):** the app running the kickoff is the Worker, unless the human says otherwise. It's stated in the brief summary, not asked.
+- **Worker only keeps the Worker's alarm:** Auto-relay stays ON, so the Worker resumes by itself after an interruption, within the max run time. The Reviewer's alarm switches itself off (new tick verdict WORKER ONLY). "Worker only" can be typed in either app, and "start auto-relay" in the Reviewer's app brings the Reviewer back.
+- **Self-test:** 156 cases (was 152).
+
 ## 1.10.0 (2026-12-27)
 Collab mode is the default, and the message that says so can't be skipped. In a project kicked off in the Claude desktop app, the approval came as "Approved, start now". The Worker never showed the auto-relay keywords and worked alone. Nothing is installed; the tool change uses the standard library only.
 - **The work-mode message (KICKOFF.md Step 6)** is shown after any approval, typed or clicked. It says that collab mode with auto-relay is on and that the app's own alarm is already on. It gives the keyword for the other app (**start auto-relay**) and the opt-out (**worker only**). It's the agent's whole reply, as plain text in the chat, never only a button or a box. The work starts at the alarm's next tick, not in the same reply. Approval questions no longer offer a combined "approve and start" choice (Step 2).

@@ -159,7 +159,9 @@ The approval step used to rely on the agent to "tell the human" the auto-relay k
 3. **STATUS Work mode + `status_tool.py`:** every turn ends with the check, and the check fails until the message has been shown. Its problem line carries the message itself, so even an agent that never read Step 6 sees the words. `tick` and AGENTS.md stop any turn in that state.
 4. **A self-test case** keeps the script's copy of the message identical to KICKOFF.md.
 
-**Worker only** is the opt-out the human asked for: no Reviewer at all, rather than the old "turn by turn" manual collab. Turn-by-turn collab is still possible ("pause", then "take your turn"), but it's no longer offered at approval: the human asked for two choices only.
+**The message is a status board (1.11.0):** one line per app, with its role and whether it's on. The human chose this wording because it's short and neutral. Each app writes the same board whenever the relay state changes (approval, "start auto-relay", "worker only"). Whichever app the human is in, they see what's on and what's left to do. The names come from STATUS Roles, not from the agent's memory, and the check prints them filled in.
+
+**Worker only** is the opt-out the human asked for: no Reviewer at all, rather than the old "turn by turn" manual collab. From 1.11.0, the Worker keeps its alarm, so an interrupted session resumes by itself. Turn-by-turn collab is still possible ("pause", then "take your turn"), but it's no longer offered at approval: the human asked for two choices only.
 
 ## Options rejected, and why
 

@@ -87,11 +87,11 @@ Apply every Human entry and set its Status to `APPLIED`. Re-run the checks they 
 ## Worker-only mode (STATUS **Work mode** = `WORKER ONLY`)
 
 The human has chosen to have no Reviewer (`AUTO_RELAY.md` → "Worker only"). Everything above still applies, **including your own W3 QC and blind verifiers**, with these changes:
-- **No handover to the Reviewer.** At the end of a checkpoint, log it and carry straight on with the next one in the same session. **Whose turn** stays WORKER, and **Auto-relay** stays `OFF (worker only)`.
+- **No handover to the Reviewer.** At the end of a checkpoint, log it and carry straight on with the next one in the same session. **Whose turn** stays WORKER. Your alarm stays on (Auto-relay ON), so the work carries on by itself after an interruption, within the max run time.
 - **The stage gate** needs only your own items closed and your own QC passed.
 - **At the end,** fill in `deliverables/HUMAN_REVIEW.md`. Use the template's worker-only line at the top: the human must see that no Reviewer checked the work. Then set **Whose turn** = `HUMAN REVIEW` yourself, and write **Message for the human**.
-- **If your session ends before the work is done,** the human types **take your turn** in your app to continue.
-- **If the human later types "start auto-relay",** collab mode resumes: `AUTO_RELAY.md` → Starting. Then hand your next checkpoint to the Reviewer as usual. The Reviewer reviews everything done so far.
+- **If your session ends before the work is done:** your alarm resumes it, as long as the app and its chat stay open. Otherwise the human types **take your turn** in your app.
+- **If the human later types "start auto-relay" in the Reviewer's app,** collab mode resumes: `AUTO_RELAY.md` → Starting. Then hand your next checkpoint to the Reviewer as usual. The Reviewer reviews everything done so far.
 
 ---
 

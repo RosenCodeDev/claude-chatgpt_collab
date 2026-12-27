@@ -849,25 +849,35 @@ def test_status(st):
     unchosen = BOARD.replace("COLLAB (message shown 2026-01-05 09:00)", "not chosen yet")
     probs, _ = st.check(unchosen, CLEAN_CHAT.splitlines(), T("2026-01-05 23:52"))
     case("status/check: an approved brief whose work-mode message was never shown is a problem that repeats the message",
-         len(probs) == 1 and has(probs[0], "work-mode message", "start auto-relay", "worker only", "WHOLE reply"), probs)
+         len(probs) == 1 and has(probs[0], "work-mode message", "WHOLE reply", "start auto-relay", "worker only"), probs)
+    filled = probs[0] if probs else ""
+    case("status/check: the repeated message has the real app names from Roles, for both roles",
+         has(filled, "If you are Claude Code (the Worker)", "- Claude Code (Worker): on, starting in a few minutes.",
+             "- Codex (Reviewer): type **start auto-relay** there", "If you are Codex (the Reviewer)",
+             "- Codex (Reviewer): on, checking each stage when Claude Code hands it over.",
+             "To work without Codex (Reviewer), type **worker only** here.") and "{" not in filled and "app>" not in filled, filled)
+    swapped = unchosen.replace("Worker = Claude Code · Reviewer = Codex", "Worker = Codex · Reviewer = Claude Code")
+    probs, _ = st.check(swapped, CLEAN_CHAT.splitlines(), T("2026-01-05 23:52"))
+    case("status/check: with Codex as the Worker, the names swap",
+         probs and has(probs[0], "- Codex (Worker): on, starting in a few minutes.",
+                       "To work without Claude Code (Reviewer), type **worker only** here."), probs)
     probs, _ = st.check(unchosen.replace("yes, 2026-01-05 09:00", "no"), CLEAN_CHAT.splitlines(), T("2026-01-05 23:52"))
     case("status/check: during kickoff, 'not chosen yet' is fine", not probs, probs)
     solo = BOARD.replace("COLLAB (message shown 2026-01-05 09:00)", "WORKER ONLY (human's choice, 2026-01-05 09:00)")
     probs, _ = st.check(solo, CLEAN_CHAT.splitlines(), T("2026-01-05 23:52"))
-    case("status/check: worker only with the relay ON and the Reviewer's turn gives two problems",
-         len(probs) == 2 and has(" ".join(probs), "Auto-relay is ON", "no Reviewer"), probs)
-    solo_ok = solo.replace("| ON |", "| OFF (worker only) |").replace("| REVIEWER |", "| WORKER |")
+    case("status/check: worker only with the Reviewer's turn is a problem", len(probs) == 1 and "no Reviewer" in probs[0], probs)
+    solo_ok = solo.replace("| REVIEWER |", "| WORKER |")
     probs, _ = st.check(solo_ok, CLEAN_CHAT.splitlines(), T("2026-01-05 23:52"))
-    case("status/check: a correct worker-only board passes", not probs, probs)
+    case("status/check: a worker-only board with the Worker's alarm on passes", not probs, probs)
     probs, _ = st.check(BOARD.replace("COLLAB (message shown 2026-01-05 09:00)", "collab"), CLEAN_CHAT.splitlines(), T("2026-01-05 23:52"))
     case("status/check: a work mode without its time is reported", len(probs) == 1 and "Work mode is" in probs[0], probs)
     kick = os.path.join(os.path.dirname(os.path.abspath(st.__file__)), "..", "KICKOFF.md")
     if os.path.exists(kick):
         text = open(kick, encoding="utf-8").read()
         step6 = text[text.find("## Step 6"):]
-        norm = lambda s: " ".join(s.replace("**", "").split())
+        norm = lambda s: " ".join(s.replace("<Worker app>", "{worker}").replace("<Reviewer app>", "{reviewer}").split())
         in_kickoff = [norm(l[1:]) for l in step6.splitlines() if l.startswith(">") and l[1:].strip()]
-        in_script = [norm(l) for l in st.MODE_MESSAGE.split("\n")[1:]]
+        in_script = [norm(l) for l in st.WORKER_MSG + st.REVIEWER_MSG]
         case("status/check: the message the check repeats is word for word the one in KICKOFF.md Step 6",
              in_kickoff == in_script, (in_kickoff, in_script))
 
@@ -877,6 +887,10 @@ def test_status(st):
 
     code, v = verdict(unchosen, "claude", "2026-01-06 00:05")
     case("status/tick: an approved brief with no work mode chosen says don't take a turn", "WORK MODE NOT CHOSEN" in v, v)
+    code, v = verdict(solo_ok, "codex", "2026-01-06 00:05")
+    case("status/tick: worker only switches the Reviewer's alarm off", "WORKER ONLY" in v and "remove your alarm" in v, v)
+    code, v = verdict(solo_ok, "claude", "2026-01-06 00:05")
+    case("status/tick: worker only keeps the Worker going", "MY TURN, READY" in v, v)
 
     code, v = verdict(BOARD, "codex", "2026-01-06 00:05")
     case("status/tick: my turn, ready (across midnight)", code == 0 and "MY TURN, READY" in v, v)

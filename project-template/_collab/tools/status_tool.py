@@ -38,21 +38,33 @@ IN_PROGRESS = re.compile(r"^IN PROGRESS:\s*(Worker|Reviewer)\s*\((.+?)\)\s*since
 ROLES = re.compile(r"Worker\s*=\s*(.+?)\s*[·,;|/]\s*Reviewer\s*=\s*(.+?)\s*$", re.I)
 EMPTY = ("", "-", "—", "–", "n/a")
 MODE = re.compile(r"^(COLLAB|WORKER ONLY)\b.*\d{4}-\d{2}-\d{2}[ T]\d{1,2}:\d{2}")
-# Repeated here so that an agent that skipped KICKOFF.md Step 6 is shown the message by the check itself.
-MODE_MESSAGE = (
-    "The human has not been shown the work-mode message (KICKOFF.md Step 6). Do that step now: set Work mode to "
-    "'COLLAB (message shown <time>)', start auto-relay on your side, and make this message your WHOLE reply, as "
-    "plain text in the chat, never only in a button or a box. Then end your reply; don't start work in it:\n"
-    "      The brief is approved. The agents will now work as a team: collab mode, with auto-relay (the default).\n"
-    "      - My side is on. I'm <this app>, the <Worker / Reviewer>, and my alarm is on: it checks every <check interval> "
-    "minutes and takes my turns by itself.\n"
-    "      - One step for you: open this folder in <the other app> and type start auto-relay. Approve its alarm if it "
-    "asks. Until you do, the work stops when it reaches the <Reviewer / Worker>.\n"
-    "      - Then you can leave. Keep the laptop awake and both apps open. The two apps take turns on their own and "
-    "come back to you when the work is ready for your review, when they need a decision, or after <max run time> at most.\n"
-    "      Don't want collab mode? Type worker only. <the Worker's app> then does the whole job alone, without the "
-    "Reviewer's independent check, and you don't need <the other app> for this project.\n"
-    "      At any time you can also type status, pause or resume.")
+# Repeated here (word for word as in KICKOFF.md Step 6) so that an agent that skipped that step is shown the
+# message by the check itself, with the app names filled in from the Roles line.
+WORKER_MSG = [
+    "**Brief approved. Mode: collab with auto-relay (default).**",
+    "- {worker} (Worker): on, starting in a few minutes.",
+    "- {reviewer} (Reviewer): type **start auto-relay** there to switch it on.",
+    "To work without {reviewer} (Reviewer), type **worker only** here.",
+]
+REVIEWER_MSG = [
+    "**Brief approved. Mode: collab with auto-relay (default).**",
+    "- {worker} (Worker): type **start auto-relay** there to switch it on. The work starts there.",
+    "- {reviewer} (Reviewer): on, checking each stage when {worker} hands it over.",
+    "To work without {reviewer} (Reviewer), type **worker only** here.",
+]
+
+
+def mode_message(board):
+    """The problem line for an approved brief whose work-mode message was never shown, with both versions filled in."""
+    m = ROLES.search(board.get("Roles", ""))
+    worker, reviewer = (m.group(1), m.group(2)) if m else ("<Worker app>", "<Reviewer app>")
+    fill = lambda lines: "\n".join("        " + l.format(worker=worker, reviewer=reviewer) for l in lines)
+    return ("the human has not been shown the work-mode message (KICKOFF.md Step 6). Do that step now: set Work mode to "
+            "'COLLAB (message shown <time>)', switch on auto-relay on your side, and make the message below your WHOLE "
+            "reply, as plain text in the chat, never only in a button or a box. Then end your reply; don't start work in it."
+            "\n      If you are %s (the Worker), the message is:\n%s"
+            "\n      If you are %s (the Reviewer), the message is:\n%s"
+            % (worker, fill(WORKER_MSG), reviewer, fill(REVIEWER_MSG)))
 
 
 def parse_board(text):
@@ -143,14 +155,11 @@ def check(text, chat_lines=None, now=None, method_ok=None):
     if "Work mode" in board:
         if mode.lower().startswith("not chosen"):
             if approved.startswith("yes"):
-                problems.append(MODE_MESSAGE)
+                problems.append(mode_message(board))
         elif not MODE.match(mode):
             problems.append("Work mode is '%s'; it must be 'not chosen yet', 'COLLAB (message shown <YYYY-MM-DD HH:MM>)' "
                             "or 'WORKER ONLY (human's choice, <YYYY-MM-DD HH:MM>)'" % mode)
     relay = board.get("Auto-relay", "")
-    if mode.startswith("WORKER ONLY") and relay.startswith("ON"):
-        problems.append("Work mode is WORKER ONLY but Auto-relay is ON; set Auto-relay to 'OFF (worker only)' "
-                        "(AUTO_RELAY.md -> Worker only), or, if the human asked for collab mode again, set Work mode to COLLAB")
     if mode.startswith("WORKER ONLY") and whose == "REVIEWER":
         problems.append("Work mode is WORKER ONLY, so there is no Reviewer: Whose turn must not be REVIEWER "
                         "(ROLE_WORKER.md -> Worker-only mode)")
@@ -230,6 +239,8 @@ def tick(text, me, now=None, stale_ready=30, stale_progress=90):
     mine, why = my_role(board, me)
     if not mine:
         return cannot(why)
+    if mine == "Reviewer" and board.get("Work mode", "").startswith("WORKER ONLY"):
+        return 0, ("VERDICT: WORKER ONLY (the human chose no Reviewer) -> remove your alarm, reply in one line, stop."), facts
     ip = IN_PROGRESS.match(state)
     if state != "READY" and not ip:
         return cannot("Turn state is '%s'" % state)

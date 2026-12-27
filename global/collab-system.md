@@ -25,4 +25,4 @@ The user runs projects where two AI tools work as a team. One is the **Worker** 
 
 **Don't start auto-relay** until `_collab/STATUS.md` shows "Brief approved by human" with a date.
 
-**Collab mode is the default.** When a collab brief is approved, the human is always shown the work-mode message (KICKOFF.md Step 6). It says that collab mode with auto-relay is on, gives the keyword **start auto-relay** for the other app, and says that **worker only** opts out. Never replace it with an answer button, and never start the work in the same reply.
+**Collab mode is the default.** When a collab brief is approved, the human is always shown the work-mode message (KICKOFF.md Step 6). It says that collab mode with auto-relay is on, gives the keyword **start auto-relay** for the other app, and says that **worker only** opts out. Both apps answer approval, "start auto-relay" and "worker only" with the same short status board, one line per app, with the names taken from STATUS **Roles**. Never replace it with an answer button, and never start the work in the same reply. **Roles default:** the app the kickoff runs in is the Worker, unless the user says otherwise.
