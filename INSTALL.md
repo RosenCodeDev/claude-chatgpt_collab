@@ -8,9 +8,13 @@ The human isn't technical. Explain each step in one plain sentence, and ask befo
 2. From this folder, run `<python> -B install/install.py --check` and show the human what's outdated.
 3. Run `<python> -B install/install.py --profile <profile>`, using the profile named in the installed `~/.claude/CLAUDE.md` header (default `work-laptop-windows`).
 4. If a script in `project-template/_collab/tools/` changed, run `<python> -B install/test_tools.py` (read-only, in memory). Every line must say PASS.
+   - The installer also refreshes the copy of `project-template/` bundled in each app's `new-collab-project` skill folder. That copy is what new projects are set up from, so any template change needs this step.
 5. Tell the human to restart the Codex app and open a new Claude chat.
 
 ## B. Install on a new computer ("install this system on this computer")
+
+### B0. Name the folder
+The master copy's folder should be named `Collab System MASTER - do not work in or delete` (a GitHub download unzips as `claude-chatgpt_collab-main`). If it has another name, ask the human whether to rename it before installing, because the installed settings record its path.
 
 ### B1. Look around (read-only commands only)
 - **OS and shells:** Windows/macOS/Linux; Git Bash? PowerShell version?
@@ -51,7 +55,8 @@ Copy `global/machine-profiles/_TEMPLATE.md` to `global/machine-profiles/<short-n
   - build the global text: core rules + machine profile + collab-system, with `{{MASTER_FOLDER}}` and `{{VERSION}}` filled in, between the BEGIN/END markers;
   - write it into `~/.claude/CLAUDE.md` and/or `~/.codex/AGENTS.md`, keeping any text already there;
   - add the deny rules to `~/.claude/settings.json`;
-  - copy the rules file and the skill.
+  - copy the rules file and the skill (with `{{TEMPLATE}}` filled in as that skill folder's `project-template`);
+  - copy `project-template/` into each app's `new-collab-project` skill folder, as `project-template/`.
   Back up every file before changing it.
 
 ### B6. Verify

@@ -14,8 +14,13 @@ What it touches (anything it changes is first backed up to ~/.collab-install-bac
   ~/.codex/AGENTS.md                           managed block (text outside the block is kept)
   ~/.claude/settings.json                      adds the deny rules from global/claude-deny-rules.json (keeps everything else)
   ~/.codex/rules/collab-safety.rules           copied
-  ~/.claude/skills/new-collab-project/SKILL.md copied, with the master folder path filled in
-  ~/.codex/skills/new-collab-project/SKILL.md  copied, with the master folder path filled in
+  ~/.claude/skills/new-collab-project/SKILL.md copied, with the paths filled in
+  ~/.codex/skills/new-collab-project/SKILL.md  copied, with the paths filled in
+  ~/.claude/skills/new-collab-project/project-template/   a byte-for-byte copy of the master's project-template/
+  ~/.codex/skills/new-collab-project/project-template/    (the same), so new projects never need the master copy
+
+The bundled template is kept identical to the master's: files that changed are copied again, and files that are no
+longer in the master's template are removed (only inside that bundled folder, which belongs to this script).
 
 All or nothing: every new file is worked out first, and nothing is written if any of them can't be (a settings
 file that isn't valid, a managed block that has lost its END line, a file that is locked). Each file is written
@@ -34,6 +39,12 @@ HOME = os.path.expanduser("~")
 BEGIN = "<!-- BEGIN claude-chatgpt_collab"
 END = "<!-- END claude-chatgpt_collab -->"
 BACKUP_ROOT = os.path.join(HOME, ".collab-install-backups")
+TEMPLATE_SRC = os.path.join(MASTER, "project-template")
+SKILL_DIRS = [os.path.join(HOME, ".claude", "skills", "new-collab-project"),
+              os.path.join(HOME, ".codex", "skills", "new-collab-project")]
+BUNDLE = "project-template"                                   # folder name of the bundled template inside a skill folder
+SKIP_DIRS = {"__pycache__", ".git"}
+SKIP_FILES = {"desktop.ini", ".DS_Store", "Thumbs.db"}
 
 
 class Stop(Exception):
@@ -55,12 +66,37 @@ def read(path):
         raise Stop("cannot read %s (%s)" % (short(path), e.strerror or e))
 
 
+def readb(path):
+    try:
+        with open(path, "rb") as fh:
+            return fh.read()
+    except OSError as e:
+        raise Stop("cannot read %s (%s)" % (short(path), e.strerror or e))
+
+
 def version():
     return read(os.path.join(MASTER, "VERSION")).strip()
 
 
-def fill(text):
-    return text.replace("{{MASTER_FOLDER}}", MASTER_FWD).replace("{{VERSION}}", version())
+def fill(text, template=None):
+    text = text.replace("{{MASTER_FOLDER}}", MASTER_FWD).replace("{{VERSION}}", version())
+    if template is not None:
+        text = text.replace("{{TEMPLATE}}", template.replace("\\", "/"))
+    return text
+
+
+def tree(root):
+    """Relative paths of every file under root (none if root is missing), skipping system junk."""
+    found = []
+    if not os.path.isdir(root):
+        return found
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        for f in sorted(filenames):
+            if f in SKIP_FILES or f.endswith((".pyc", ".collab-tmp")):
+                continue
+            found.append(os.path.relpath(os.path.join(dirpath, f), root))
+    return found
 
 
 def global_block(profile):
@@ -147,18 +183,43 @@ def merged_settings(path, remove=False):
 
 
 def targets(profile):
-    """(destination, function that returns the new content, kind)."""
-    skill = fill(read(os.path.join(MASTER, "skills", "new-collab-project", "SKILL.md")))
+    """(destination, function that returns the new content, kind, group).
+    kind: block / settings / file (text) / copy (bytes, a bundled template file) / stale (a bundled file the master
+    no longer has: removed). group: the bundled template folder a copy/stale file belongs to, else None."""
+    skill_src = read(os.path.join(MASTER, "skills", "new-collab-project", "SKILL.md"))
     block = global_block(profile)
-    return [
-        (os.path.join(HOME, ".claude", "CLAUDE.md"), lambda p: merged_md(p, block), "block"),
-        (os.path.join(HOME, ".codex", "AGENTS.md"), lambda p: merged_md(p, block), "block"),
-        (os.path.join(HOME, ".claude", "settings.json"), lambda p: merged_settings(p), "settings"),
+    src_files = tree(TEMPLATE_SRC)
+    if not src_files:
+        raise Stop("the master copy has no project-template/ folder (looked in %s)" % short(TEMPLATE_SRC))
+    out = [
+        (os.path.join(HOME, ".claude", "CLAUDE.md"), lambda p: merged_md(p, block), "block", None),
+        (os.path.join(HOME, ".codex", "AGENTS.md"), lambda p: merged_md(p, block), "block", None),
+        (os.path.join(HOME, ".claude", "settings.json"), lambda p: merged_settings(p), "settings", None),
         (os.path.join(HOME, ".codex", "rules", "collab-safety.rules"),
-         lambda p: read(os.path.join(MASTER, "global", "codex-rules", "collab-safety.rules")), "file"),
-        (os.path.join(HOME, ".claude", "skills", "new-collab-project", "SKILL.md"), lambda p: skill, "file"),
-        (os.path.join(HOME, ".codex", "skills", "new-collab-project", "SKILL.md"), lambda p: skill, "file"),
+         lambda p: read(os.path.join(MASTER, "global", "codex-rules", "collab-safety.rules")), "file", None),
     ]
+    for sd in SKILL_DIRS:
+        bundle = os.path.join(sd, BUNDLE)
+        skill = fill(skill_src, bundle)
+        out.append((os.path.join(sd, "SKILL.md"), lambda p, s=skill: s, "file", None))
+        for rel in src_files:
+            out.append((os.path.join(bundle, rel), lambda p, r=rel: readb(os.path.join(TEMPLATE_SRC, r)), "copy", bundle))
+        wanted = {os.path.normcase(r) for r in src_files}
+        for rel in tree(bundle):
+            if os.path.normcase(rel) not in wanted:
+                out.append((os.path.join(bundle, rel), lambda p: None, "stale", bundle))
+    return out
+
+
+def prune(skill_dir, remove_skill_dir):
+    """Remove empty folders inside a skill folder's bundled template (and the skill folder itself on uninstall)."""
+    bundle = os.path.join(skill_dir, BUNDLE)
+    if os.path.isdir(bundle):
+        for dirpath, _, _ in sorted(os.walk(bundle), key=lambda t: -len(t[0])):
+            if not os.listdir(dirpath):
+                os.rmdir(dirpath)
+    if remove_skill_dir and os.path.isdir(skill_dir) and not os.listdir(skill_dir):
+        os.rmdir(skill_dir)
 
 
 def backup(path, stamp):
@@ -204,6 +265,25 @@ def write(path, text):
             raise Stop("%s does not read back as written; restore it from the backup" % short(path))
 
 
+def writeb(path, data):
+    """The same for a bundled template file, copied byte for byte (line endings and all)."""
+    tmp = path + ".collab-tmp"
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(tmp, "wb") as fh:
+            fh.write(data)
+        os.replace(tmp, path)
+    except OSError as e:
+        if os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+        raise Stop("could not write %s (%s)" % (short(path), e.strerror or e))
+    if readb(path) != data:
+        raise Stop("%s does not read back as written; restore it from the backup" % short(path))
+
+
 def strip_date(text):
     return "\n".join(l for l in text.splitlines() if not l.startswith("Installed from `"))
 
@@ -211,11 +291,17 @@ def strip_date(text):
 def plan(profile, uninstall):
     """Work out every change before anything is written. Returns a list of dicts."""
     steps = []
-    for path, make, kind in targets(profile):
+    for path, make, kind, group in targets(profile):
         exists = os.path.exists(path)
-        current = read(path) if exists else None
-        step = {"path": path, "exists": exists, "kind": kind, "new": None, "note": None, "act": False}
-        if uninstall:
+        if kind in ("copy", "stale"):
+            current = readb(path) if exists else None
+        else:
+            current = read(path) if exists else None
+        step = {"path": path, "exists": exists, "kind": kind, "group": group, "new": None, "note": None, "act": False}
+        if kind == "stale":
+            # a file in the bundled template that the master's template no longer has: always removed
+            step["act"], step["note"] = True, "extra"
+        elif uninstall:
             if not exists:
                 step["note"] = "absent"
             elif kind == "block":
@@ -254,23 +340,52 @@ def run(a):
     except Stop as e:
         raise Stop("%s Nothing was changed." % e)
 
+    single = [s for s in steps if s["group"] is None]
+    groups = {}
+    for s in steps:
+        if s["group"] is not None:
+            groups.setdefault(s["group"], []).append(s)
+
+    def group_line(bundle, members):
+        """One line per bundled template folder instead of one per file."""
+        n = sum(1 for s in members if s["kind"] == "copy")
+        to_copy = sum(1 for s in members if s["kind"] == "copy" and s["act"])
+        extra = sum(1 for s in members if s["kind"] == "stale")
+        name = short(bundle) + "/"
+        if a.uninstall:
+            gone = sum(1 for s in members if s["act"])
+            return ("  %-11s %s" % ("absent", name)) if not gone else \
+                   ("  %s %s (%d files)" % ("would delete" if a.dry_run else "deleting   ", name, gone))
+        if not to_copy and not extra:
+            return "  %-10s  %s (%d files)" % ("up to date" if (a.check or a.dry_run) else "unchanged ", name, n)
+        missing = not any(s["exists"] for s in members if s["kind"] == "copy")
+        detail = "%d of %d files to copy%s" % (to_copy, n, (", %d old file(s) to remove" % extra) if extra else "")
+        return "  %-10s  %s (%s)" % ("missing" if missing else "outdated", name, detail)
+
     if a.uninstall:
-        for s in steps:
+        for s in single:
             if not s["act"]:
                 print("  %-11s %s%s" % (s["note"], short(s["path"]),
                                         " (no managed block; left alone)" if s["note"] == "not ours" else ""))
             elif a.dry_run:
                 print("  would %s %s" % ("delete" if s["new"] is None else "clean ", short(s["path"])))
         if a.dry_run:
+            for g, members in groups.items():
+                print(group_line(g, members))
             return 0
     elif a.check or a.dry_run:
-        for s in steps:
+        for s in single:
             print("  %-10s  %s" % (s["note"], short(s["path"])))
+        for g, members in groups.items():
+            print(group_line(g, members))
         return 0
     else:
-        for s in steps:
+        for s in single:
             if not s["act"]:
                 print("  unchanged   %s" % short(s["path"]))
+        for g, members in groups.items():
+            if not any(s["act"] for s in members):
+                print(group_line(g, members))
 
     todo = [s for s in steps if s["act"]]
     try:
@@ -286,14 +401,24 @@ def run(a):
             path = s["path"]
             if s["new"] is None:
                 os.remove(path)
-                if os.path.basename(path) == "SKILL.md" and not os.listdir(os.path.dirname(path)):
-                    os.rmdir(os.path.dirname(path))
                 word = "deleted"
+            elif isinstance(s["new"], bytes):
+                writeb(path, s["new"])
+                word = "updated  " if s["exists"] else "installed"
             else:
                 write(path, s["new"])
                 word = "cleaned" if a.uninstall else ("updated  " if s["exists"] else "installed")
             done.append(path)
-            print("  %s %s" % (word, short(path)))
+            if s["group"] is None:
+                print("  %s %s" % (word, short(path)))
+        for sd in SKILL_DIRS:
+            prune(sd, a.uninstall)
+        for g, members in groups.items():
+            changed = sum(1 for s in members if s["path"] in done)
+            if changed:
+                fresh = not any(s["exists"] for s in members if s["kind"] == "copy")
+                word = "deleted  " if a.uninstall else ("installed" if fresh else "updated  ")
+                print("  %s %s/ (%d file(s))" % (word, short(g), changed))
     except (Stop, OSError) as e:
         left = [short(s["path"]) for s in todo if s["path"] not in done]
         raise Stop("%s\n  already changed: %s\n  NOT changed: %s\n  Backups of the changed files are in %s. Fix the "

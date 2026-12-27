@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0 (2026-12-27)
+New projects no longer depend on the master copy. The master folder had gone missing, and setting up a new project broke, because the skill copied the template from the master folder's path. Nothing is installed or downloaded; the installer change uses the standard library only.
+- **Template bundled with the skill:** the installer copies `project-template/` byte for byte into `~/.claude/skills/new-collab-project/project-template/` and `~/.codex/skills/new-collab-project/project-template/`. "Set up this folder as a collab project" copies from there, so it works even if the master copy and every old project are deleted. Re-running the installer keeps the bundled copy identical to the master's: changed files are copied again, and files the master no longer has are removed (only inside that bundled folder). `--check` and `--dry-run` report the bundled folder in one line per app. `--uninstall` removes it.
+- **Fallback, in plain words:** if the bundled copy is missing, the skill uses the master copy's template and says so. If both are missing, it stops and tells the user how to get the master copy back: the OneDrive recycle bin, or Code → Download ZIP on GitHub in their browser. It never searches other folders, copies from an old project, or downloads anything itself. The global commands give the same instruction for any command that needs the master copy.
+- **The master copy is named as such:** `Collab System MASTER - do not work in or delete`. README, AGENTS.md and INSTALL.md say what the folder is for, and that the GitHub repo is its backup.
+- **A template change now needs "update my installed settings"** (master AGENTS.md, README §7, INSTALL A, TOOL_REVIEW step 7), because new projects are copied from the installed copy.
+
 ## 1.8.1 (2026-12-16)
 Three follow-ups to 1.8.0, aimed at the one case it left open: a helper that runs out and doesn't say so. Nothing is installed; the tool changes use the standard library only.
 - **Closing line, checked by script:** every helper's notes file (`<batch>-notes.md`) ends with `Ended: done N, not finished N, hit a limit: yes/no, searches N, pages N`. `items_tool.py batches` reads it and marks a batch `CHECK` if the line is missing, if its counts differ from the saved rows, or if it reports a limit while no row is marked `Not finished`. In the pilot, 16 researchers admitted a search limit in their notes, and only 7 said so on a row.

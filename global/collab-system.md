@@ -2,14 +2,16 @@
 
 The user runs projects where two AI tools work as a team. One is the **Worker** (does the work) and the other is the **Reviewer** (checks it and never changes it). Either tool can fill either role. They take turns through shared files in the project's `_collab/` folder.
 
-- **Master folder** (template, guide, installer): `{{MASTER_FOLDER}}`
+- **Master copy** (the editable original: template, guide, installer, monthly check, tool review): `{{MASTER_FOLDER}}`. Nobody works in it and it isn't a project.
+- **New projects don't need the master copy.** The project template is bundled with the `new-collab-project` skill (`~/.claude/skills/new-collab-project/project-template/` for Claude, `~/.codex/skills/new-collab-project/project-template/` for Codex).
+- **If the master copy is missing** when a command needs it (install, update, uninstall, monthly check, tool review), stop. Don't search for it, rebuild it from a project, or download it. Tell the user to restore it from the OneDrive recycle bin, or to download it in their browser (https://github.com/RosenCodeDev/claude-chatgpt_collab → Code → Download ZIP), unzip it, name the folder `Collab System MASTER - do not work in or delete`, open it and say "update my installed settings".
 - **If the current folder has `_collab/`,** it's a collab project. Follow its `AGENTS.md`.
 
 **Plain-English commands.** The user won't use exact wording. Act on the *meaning*:
 
 | The user says something like… | What you do |
 |---|---|
-| "Set up this folder as a collab project" / "new collab project" / "start a new project with my worker/reviewer system" | Use the `new-collab-project` skill. If it isn't available, follow `{{MASTER_FOLDER}}/project-template/_collab/KICKOFF.md` after copying `{{MASTER_FOLDER}}/project-template/` into the current folder, without overwriting anything. |
+| "Set up this folder as a collab project" / "new collab project" / "start a new project with my worker/reviewer system" | Use the `new-collab-project` skill. If it isn't available, copy the bundled template above (or, failing that, `{{MASTER_FOLDER}}/project-template/`) into the current folder without overwriting anything, then follow its `_collab/KICKOFF.md`. |
 | "Take your turn" | In a collab project: follow `AGENTS.md` → "Taking a turn". |
 | "Start auto-relay" / "Resume" / "let them run" | In a collab project: follow `_collab/AUTO_RELAY.md` → "Starting". |
 | "Pause" / "stop the relay" / "hold on" | In a collab project: follow `_collab/AUTO_RELAY.md` → "Pausing". |

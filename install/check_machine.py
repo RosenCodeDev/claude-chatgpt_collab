@@ -134,6 +134,13 @@ def main():
             line(False, "%s: not installed" % f)
         else:
             line(m.group(1) == ver, "%s: v%s installed, master is v%s" % (f, m.group(1), ver))
+    for app in (".claude", ".codex"):
+        if not os.path.isdir(os.path.join(HOME, app)):
+            continue
+        b = os.path.join(HOME, app, "skills", "new-collab-project", "project-template")
+        ok = os.path.exists(os.path.join(b, "_collab", "STATUS.md"))
+        line(ok, "%s: template bundled with the skill %s" % (b, "is present" if ok else
+             "is MISSING (new projects would fall back to the master copy): run install.py"))
 
     print("\nTool review (TOOL_REVIEW.md: runs only when the human asks)")
     try:

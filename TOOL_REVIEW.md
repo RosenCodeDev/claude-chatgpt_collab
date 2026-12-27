@@ -39,7 +39,7 @@ This is the **only** route by which something a project needed becomes a fixed t
    - Add cases to `install/test_tools.py`: the normal case, the awkward cases, and at least one "must not pass silently" case, where a wrong input gives an error or a warning and never a clean result.
    - Run `python -B install/test_tools.py`. Every line must say PASS. Then prove the test bites: break the tool on purpose in a scratch copy, run the self-test against it (`--tools <scratch folder>`), and confirm that a case fails.
    - Describe the tool in `project-template/_collab/tools/README.md`, and add the rule that uses it to `PROTOCOL.md` or a role file. A tool that no rule mentions is never run.
-7. **Finish as for any change to the system** (master `AGENTS.md`): bump `VERSION`, add a `CHANGELOG.md` entry, set **Last tool review** at the top of this file to today with one line on the outcome, re-run the installer if anything in `global/` or `skills/` changed, then commit and push.
+7. **Finish as for any change to the system** (master `AGENTS.md`): bump `VERSION`, add a `CHANGELOG.md` entry, set **Last tool review** at the top of this file to today with one line on the outcome, re-run the installer if anything in `global/`, `skills/` or `project-template/` changed (a new tool reaches new projects only through the template bundled with the installed skill), then commit and push.
 8. **Tell the human** what was added, how it was tested, and that it applies to new projects: a running project keeps the tools it started with.
 
 ## What this review never does

@@ -92,6 +92,8 @@
 
 A reusable starting point for any project where **two AI assistants work as a team**. One is the **Worker**, which does the work. The other is the **Reviewer**, which checks it independently and never changes it. Either Claude (in VS Code) or ChatGPT/Codex (desktop app) can play either role. Each one sends out its own helper agents and checks their work before passing it on. You agree the task with them at the start. After that, they can take turns on their own and hand the work back only when it's ready for your review.
 
+> **This folder is the master copy** (folder name: `Collab System MASTER - do not work in or delete`). Don't work in it, and don't delete it. Projects live in their own folders. You need this folder only to change or update the system. New projects are set up without it, from a copy bundled with the installed settings. Its backup is the GitHub repo.
+
 Everything is built to stay inside the safety rules of a locked-down, monitored work laptop. Nothing is installed, downloaded or compiled, and neither AI app ever launches or controls the other. They cooperate only through shared files.
 
 ---
@@ -131,7 +133,7 @@ Everything is built to stay inside the safety rules of a locked-down, monitored 
 </table>
 </div>
 
-**For a new project, you never copy anything by hand.** Make an empty folder anywhere, open it, and say "set up this folder as a collab project".
+**For a new project, you never copy anything by hand.** Make an empty folder anywhere, open it, and say "set up this folder as a collab project". The blank binder comes from a copy kept with the installed settings, so this works even if you've deleted every old project.
 
 ## 2. A project from start to finish
 
@@ -291,8 +293,8 @@ If something is blocked, they stop and tell you, rather than look for another ro
 
 ## 7. Installing on this computer or another one
 
-- **This laptop:** already installed. After you edit anything in `global/` or `skills/`, open this folder in either app and say **"update my installed settings"**.
-- **Another computer:** get this folder onto it (for example from the GitHub repo, if the new employer allows that). Open it in Claude or ChatGPT, and say **"install this system on this computer"**. The agent follows <code>INSTALL.md</code>:
+- **This laptop:** already installed. After anything in `global/`, `skills/` or `project-template/` changes, open this folder in either app and say **"update my installed settings"**. That also refreshes the copy of the blank binder that new projects come from.
+- **Another computer:** get this folder onto it (for example from the GitHub repo with Code → Download ZIP, if the new employer allows that), and name it `Collab System MASTER - do not work in or delete`. Open it in Claude or ChatGPT, and say **"install this system on this computer"**. The agent follows <code>INSTALL.md</code>:
   1. It looks around without changing anything.
   2. It asks you about the new company's rules.
   3. It writes a new machine profile and installs.
@@ -321,7 +323,7 @@ If something is blocked, they stop and tell you, rather than look for another ro
     </tr>
     <tr>
       <td><code>project-template/</code></td>
-      <td>The blank project binder that gets copied into each new project</td>
+      <td>The blank project binder. The installer copies it into the installed skill, and each new project is copied from there.</td>
     </tr>
     <tr>
       <td><code>global/</code></td>
@@ -351,4 +353,4 @@ If something is blocked, they stop and tell you, rather than look for another ro
 </table>
 </div>
 
-**Keep this folder where it is.** The installed settings point to it. If you move it, say "update my installed settings" from its new location.
+**Keep this folder, under this name.** New projects no longer need it, but changing, updating or checking the system does. If you move or rename it, open it in its new place and say "update my installed settings". If it's ever lost, download it again from GitHub (Code → Download ZIP), unzip it, give it the name above, and say the same.

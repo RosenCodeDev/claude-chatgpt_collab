@@ -2,6 +2,10 @@
 
 This is the **master copy** of the collab system, not a project. Codex reads this file automatically; Claude reads it through `CLAUDE.md`. The human isn't technical: use plain language.
 
+- **Its folder name is `Collab System MASTER - do not work in or delete`,** so the human knows not to work in it or delete it. Keep that name. The GitHub repo keeps its own name (`claude-chatgpt_collab`).
+- **New projects don't need this folder (since 1.9.0).** The installer copies `project-template/` into each app's `new-collab-project` skill folder, and new projects are set up from there.
+- **This folder is needed** to change the system, to update, install or uninstall it, for the monthly check and for the tool review. GitHub holds its backup. If it's lost, the human downloads it again in the browser (Code → Download ZIP) and gives it the name above.
+
 **Don't run Worker or Reviewer turns here.** Projects live in their own folders, set up from `project-template/`.
 
 ## What's in here
@@ -33,5 +37,5 @@ This is the **master copy** of the collab system, not a project. Codex reads thi
   - edit the files here;
   - bump `VERSION`, and add a line to `CHANGELOG.md`;
   - run `python -B install/test_tools.py` if a script in `project-template/_collab/tools/` changed (every line must say PASS). A new tool, or a new feature of one, gets its own cases there first;
-  - re-run the installer if anything in `global/` or `skills/` changed;
+  - re-run the installer if anything in `global/`, `skills/` or `project-template/` changed (the installed skill carries its own copy of the template, so a template change reaches new projects only after this);
   - when the change is finished and its checks pass, commit on `main` (message `vX.Y.Z: summary`) and push, without asking (the human's standing instruction, 2026-12-14). Ask first only for something beyond that: a force-push, rewriting history, or pushing anywhere new.

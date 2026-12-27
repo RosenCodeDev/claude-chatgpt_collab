@@ -143,6 +143,14 @@ Both apps, and every producer, verifier, auditor and referee, read sources and c
 
 **Still true:** no script can know what a helper never looked for. These checks catch a helper that admits a limit anywhere, and raise the odds of a second look where it doesn't. They don't remove the risk.
 
+## The template travels with the installed skill (1.9.0), and why
+
+Before 1.9.0, the installed skill copied each new project from the master folder's path. When that folder went missing, setting up a new project failed, even though everything else was still installed. Now the installer puts a copy of `project-template/` inside each app's skill folder, in the user's profile, away from the Desktop and OneDrive. A project is set up from that copy.
+
+- **The master copy is still kept:** it's where the system is changed, the installer and monthly check live, and the tool review runs, and it's the git working copy that GitHub backs up. Without it, nothing can be changed or updated, but new projects still start.
+- **The two copies can drift apart:** a template edit reaches new projects only after "update my installed settings". The skill compares the master's `VERSION` with its own and says so in one line when the master is newer.
+- **Fallback:** first the bundled copy, then the master's template. If neither is there, a plain message explains how to restore the master copy (recycle bin, or browser download from GitHub). Agents never rebuild it from an old project: that copy may be outdated and may carry client details.
+
 ## Options rejected, and why
 
 | Option | Why not |
@@ -159,6 +167,8 @@ Both apps, and every producer, verifier, auditor and referee, read sources and c
 | Light / medium / heavy labels for the work | Someone has to assign them, and they only fit list-shaped work. Two measured loads do the same job for every kind of project. |
 | A separate agent that sizes the work | It would re-read what the lead already knows, and still couldn't know what only a trial shows. |
 | Rating every "nothing found" Medium, so that all are blind-checked | Safer, but it roughly doubles the checking on research with many gaps. Instead, "nothing found" must say what was searched, and unfinished work has its own state. |
+| Fetching the template from GitHub at setup time | Downloads, `git clone` and `curl` are blocked on the work laptop, and are banned by the safety rules. Even where allowed, every setup would pull whatever was last pushed. GitHub stays the backup, downloaded by the human in a browser when needed. |
+| Rebuilding a lost master copy from an old project's `_collab/` | The copy may be an older version and may carry another client's details. The human restores the master copy instead. |
 | Everything in global settings, no per-project files | Each project needs its own status board, chat and log. Those are how the two tools talk to each other. |
 
 ## Confirmed in the first pilot (2026-12-10/11; Worker = Claude Code in VS Code, Reviewer = Codex)
