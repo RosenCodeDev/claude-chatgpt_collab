@@ -16,6 +16,7 @@ Each AI app wakes **itself** up every few minutes using its own built-in feature
 1. Read STATUS.md. **If "Brief approved by human" isn't "yes" with a date, don't start.** Tell the human the brief must be approved first, and what's still missing.
    - **If Whose turn still starts with `HUMAN`,** the human's decisions haven't been recorded yet. Record them first (protocol §7, "Resuming"), then continue. Otherwise the alarms would switch straight off again.
 2. Update STATUS:
+   - **Work mode** = `COLLAB (message shown <time>)`, if it isn't COLLAB already. If it was `WORKER ONLY`, the human has changed their mind: record that as a Human entry (protocol §5);
    - **Auto-relay** = `ON`;
    - **Relay started** = now, if Auto-relay was OFF or PAUSED before (otherwise leave it);
    - **Last updated**.
@@ -25,10 +26,27 @@ Each AI app wakes **itself** up every few minutes using its own built-in feature
    - Otherwise say: "My alarm is on. Now type **start auto-relay** in **<the other app>**. It will ask you to approve its alarm."
 5. If it's your turn now and **Turn state** is READY, start the turn straight away (`AGENTS.md` → Taking a turn).
 
+## Worker only (the human says "worker only", "no collab", "no reviewer" or "no relay")
+
+Collab mode is the default. This is the human's explicit opt-out: the Worker does the whole job alone, without the Reviewer's check.
+
+1. Update STATUS:
+   - **Work mode** = `WORKER ONLY (human's choice, YYYY-MM-DD HH:MM)`;
+   - **Auto-relay** = `OFF (worker only)`;
+   - **Whose turn** = WORKER (unless it's the human's turn);
+   - **Last updated**.
+   Then run `status_tool.py check`.
+2. Record a Human entry: `Hn.m Worker only`, quoting the human's words, `**Status:** NOTED`.
+3. Remove **your own** alarm, if you have one. The other app's alarm switches itself off at its next tick, because Auto-relay is OFF.
+4. Tell the human, in plain words:
+   - If you're the Worker: "Done: worker only. I'll do the whole job here, without the Reviewer's check, and tell you when it's ready. You don't need <the other app> for this project. To switch back to collab mode, type **start auto-relay**." Then start or continue the Worker's turn (`ROLE_WORKER.md` → "Worker-only mode").
+   - If you're the Reviewer: "Done: worker only. I won't check the work. Now type **take your turn** in **<the Worker's app>**. To switch back to collab mode, type **start auto-relay** in both apps."
+
 ## Each tick (when your alarm fires)
 
 Keep idle ticks cheap. Run `python -B _collab/tools/status_tool.py tick --me claude` (in Codex: `--me codex`). It reads only STATUS.md, does the clock arithmetic, and prints one `VERDICT:` line naming which case below applies. Act on that case and reply in one short line. If it prints `CANNOT DECIDE`, or the script can't run, **read only the top table of STATUS.md** and apply the cases yourself. Don't read other files unless you're taking a turn.
 
+0. **The brief is approved but Work mode is `not chosen yet`** (the tool says WORK MODE NOT CHOSEN) → don't take a turn. Reply with the work-mode message from `KICKOFF.md` Step 6, follow that step, and stop.
 1. **Auto-relay is OFF or PAUSED** → remove your alarm. Reply in one line, for example "Relay paused by the human; my alarm is off." Stop.
 2. **Whose turn is `HUMAN REVIEW` or starts with `HUMAN`** → remove your alarm. Reply "Waiting for the human: <reason>; my alarm is off." Stop.
 3. **It's your role's turn:**

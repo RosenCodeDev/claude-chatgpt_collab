@@ -91,6 +91,7 @@
 }</style>
 
 > **Prepared by:** Worker (<Tool>), checked by Reviewer (<Tool>), YYYY-MM-DD. Review rounds: <n>. Status: FINAL SIGN-OFF.
+> *(Worker-only mode: write instead "Prepared by: Worker (<Tool>), YYYY-MM-DD. **Not checked by a Reviewer:** you chose worker only on <date>. The error rates below are the Worker's own blind checks.")*
 
 ## In one minute
 

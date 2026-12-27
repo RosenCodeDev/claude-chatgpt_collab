@@ -140,6 +140,7 @@ Append only. Add one entry per completed step, per review-driven change and per 
 ## §7 Checkpoints, sign-off and human review
 
 - **Checkpoints** are defined in BRIEF.md. Each checkpoint ends a Worker turn and goes to the Reviewer.
+- **Work mode** (STATUS) is chosen when the brief is approved (KICKOFF.md Step 6). The default is `COLLAB`: everything in this section applies. `WORKER ONLY` is the human's explicit opt-out. There's no Reviewer, no sign-off and no review rounds: the Worker hands the finished work straight to the human (ROLE_WORKER.md → "Worker-only mode").
 - **FINAL SIGN-OFF** (Reviewer only) requires all of the following:
   - the last checkpoint in the brief has been reviewed;
   - every acceptance criterion in the brief has been checked, with evidence;

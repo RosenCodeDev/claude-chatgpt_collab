@@ -82,7 +82,16 @@ Fill in `deliverables/HUMAN_REVIEW.md` from `_collab/templates/HUMAN_REVIEW.md`.
 
 ## After the human's decisions
 
-Apply every Human entry and set its Status to `APPLIED`. Re-run the checks they affect and log them. Then hand off to the Reviewer for a final check.
+Apply every Human entry and set its Status to `APPLIED`. Re-run the checks they affect and log them. Then hand off to the Reviewer for a final check (in worker-only mode: back to the human, as below).
+
+## Worker-only mode (STATUS **Work mode** = `WORKER ONLY`)
+
+The human has chosen to have no Reviewer (`AUTO_RELAY.md` → "Worker only"). Everything above still applies, **including your own W3 QC and blind verifiers**, with these changes:
+- **No handover to the Reviewer.** At the end of a checkpoint, log it and carry straight on with the next one in the same session. **Whose turn** stays WORKER, and **Auto-relay** stays `OFF (worker only)`.
+- **The stage gate** needs only your own items closed and your own QC passed.
+- **At the end,** fill in `deliverables/HUMAN_REVIEW.md`. Use the template's worker-only line at the top: the human must see that no Reviewer checked the work. Then set **Whose turn** = `HUMAN REVIEW` yourself, and write **Message for the human**.
+- **If your session ends before the work is done,** the human types **take your turn** in your app to continue.
+- **If the human later types "start auto-relay",** collab mode resumes: `AUTO_RELAY.md` → Starting. Then hand your next checkpoint to the Reviewer as usual. The Reviewer reviews everything done so far.
 
 ---
 

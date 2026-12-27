@@ -169,8 +169,8 @@ Everything is built to stay inside the safety rules of a locked-down, monitored 
     <tr>
       <td>4</td>
       <td>Approval</td>
-      <td>Say <b>"approved, start auto-relay"</b> in one app, then <b>"start auto-relay"</b> in the other. Then leave; keep the laptop awake and both apps open.</td>
-      <td>Records your approval on the status board. Each app switches on its own alarm.</td>
+      <td>Say <b>"approved"</b>. The app always answers with the work-mode message, and its own alarm is already on. Then type <b>"start auto-relay"</b> in the other app and leave (keep the laptop awake and both apps open). Or type <b>"worker only"</b> if you don't want the Reviewer.</td>
+      <td>Records your approval and the work mode on the status board. Collab mode (auto-relay) is the default. A script check stops the work if the message wasn't shown.</td>
     </tr>
     <tr>
       <td>5</td>
@@ -214,9 +214,14 @@ During phases 1–4 you're the bridge between the two apps, on purpose: that's w
       <td>Sets up the folder and starts the kickoff interview</td>
     </tr>
     <tr>
-      <td><b>Approved</b> / <b>approved, start auto-relay</b></td>
+      <td><b>Approved</b></td>
       <td>Either app</td>
-      <td>Your go-ahead. Without it, the relay can't start.</td>
+      <td>Your go-ahead. Without it, the relay can't start. The answer is always the work-mode message (collab is the default).</td>
+    </tr>
+    <tr>
+      <td><b>Worker only</b></td>
+      <td>Either app</td>
+      <td>Opt out of collab mode: the Worker does the whole job alone, without the Reviewer's check</td>
     </tr>
     <tr>
       <td><b>Start auto-relay</b> / <b>Resume</b></td>

@@ -151,6 +151,16 @@ Before 1.9.0, the installed skill copied each new project from the master folder
 - **The two copies can drift apart:** a template edit reaches new projects only after "update my installed settings". The skill compares the master's `VERSION` with its own and says so in one line when the master is newer.
 - **Fallback:** first the bundled copy, then the master's template. If neither is there, a plain message explains how to restore the master copy (recycle bin, or browser download from GitHub). Agents never rebuild it from an old project: that copy may be outdated and may carry client details.
 
+## Collab mode by default, and a message that can't be skipped (1.10.0), and why
+
+The approval step used to rely on the agent to "tell the human" the auto-relay keywords, and on the human to type them. In the Claude desktop app, an approval button ("Approved, start now") let the agent treat approval as "start working alone", and the step was skipped silently. A rule that is only written down can be skipped, so this one is now enforced in four places, from the most to the least general:
+1. **The global commands** (always loaded, in every chat): any approval of a collab brief gets the work-mode message as the whole reply.
+2. **KICKOFF.md Step 6:** the exact wording, the "plain text, never only a button" rule, and the "end the reply there" rule. Ending the reply there keeps the message from being buried under hours of work, or cut to a summary by an app that shortens messages written mid-task.
+3. **STATUS Work mode + `status_tool.py`:** every turn ends with the check, and the check fails until the message has been shown. Its problem line carries the message itself, so even an agent that never read Step 6 sees the words. `tick` and AGENTS.md stop any turn in that state.
+4. **A self-test case** keeps the script's copy of the message identical to KICKOFF.md.
+
+**Worker only** is the opt-out the human asked for: no Reviewer at all, rather than the old "turn by turn" manual collab. Turn-by-turn collab is still possible ("pause", then "take your turn"), but it's no longer offered at approval: the human asked for two choices only.
+
 ## Options rejected, and why
 
 | Option | Why not |

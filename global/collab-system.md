@@ -12,6 +12,8 @@ The user runs projects where two AI tools work as a team. One is the **Worker** 
 | The user says something like… | What you do |
 |---|---|
 | "Set up this folder as a collab project" / "new collab project" / "start a new project with my worker/reviewer system" | Use the `new-collab-project` skill. If it isn't available, copy the bundled template above (or, failing that, `{{MASTER_FOLDER}}/project-template/`) into the current folder without overwriting anything, then follow its `_collab/KICKOFF.md`. |
+| "Approved" / "go" / "start now" / any approval of a collab brief, typed or clicked | In a collab project: follow `_collab/KICKOFF.md` Step 6. **Your whole reply is its work-mode message, as plain text in the chat**, never only in a button or a box. Never skipped. |
+| "Worker only" / "no collab" / "no reviewer" | In a collab project: follow `_collab/AUTO_RELAY.md` → "Worker only". |
 | "Take your turn" | In a collab project: follow `AGENTS.md` → "Taking a turn". |
 | "Start auto-relay" / "Resume" / "let them run" | In a collab project: follow `_collab/AUTO_RELAY.md` → "Starting". |
 | "Pause" / "stop the relay" / "hold on" | In a collab project: follow `_collab/AUTO_RELAY.md` → "Pausing". |
@@ -22,3 +24,5 @@ The user runs projects where two AI tools work as a team. One is the **Worker** 
 | "Check this computer" / "do the monthly check" | Follow `{{MASTER_FOLDER}}/INSTALL.md` section D (read-only check, then update the profile only with the user's yes). |
 
 **Don't start auto-relay** until `_collab/STATUS.md` shows "Brief approved by human" with a date.
+
+**Collab mode is the default.** When a collab brief is approved, the human is always shown the work-mode message (KICKOFF.md Step 6). It says that collab mode with auto-relay is on, gives the keyword **start auto-relay** for the other app, and says that **worker only** opts out. Never replace it with an answer button, and never start the work in the same reply.

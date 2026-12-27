@@ -809,6 +809,7 @@ BOARD = """# STATUS
 | **Turn state** | READY |
 | **Roles** | Worker = Claude Code · Reviewer = Codex |
 | **Brief approved by human** | yes, 2026-01-05 09:00 |
+| **Work mode** | COLLAB (message shown 2026-01-05 09:00) |
 | **Auto-relay** | ON |
 | **Relay started** | 2026-01-05 22:00 |
 | **Max run time** | 6 hours |
@@ -844,9 +845,38 @@ def test_status(st):
     case("status/check: the method sheet is not asked for when it is there, during kickoff, or in the Worker's first turn",
          not probs and not any("method sheet" in p for ps in early for p in ps), (probs, early))
 
+    # the work-mode message (KICKOFF.md Step 6) can't be skipped silently
+    unchosen = BOARD.replace("COLLAB (message shown 2026-01-05 09:00)", "not chosen yet")
+    probs, _ = st.check(unchosen, CLEAN_CHAT.splitlines(), T("2026-01-05 23:52"))
+    case("status/check: an approved brief whose work-mode message was never shown is a problem that repeats the message",
+         len(probs) == 1 and has(probs[0], "work-mode message", "start auto-relay", "worker only", "WHOLE reply"), probs)
+    probs, _ = st.check(unchosen.replace("yes, 2026-01-05 09:00", "no"), CLEAN_CHAT.splitlines(), T("2026-01-05 23:52"))
+    case("status/check: during kickoff, 'not chosen yet' is fine", not probs, probs)
+    solo = BOARD.replace("COLLAB (message shown 2026-01-05 09:00)", "WORKER ONLY (human's choice, 2026-01-05 09:00)")
+    probs, _ = st.check(solo, CLEAN_CHAT.splitlines(), T("2026-01-05 23:52"))
+    case("status/check: worker only with the relay ON and the Reviewer's turn gives two problems",
+         len(probs) == 2 and has(" ".join(probs), "Auto-relay is ON", "no Reviewer"), probs)
+    solo_ok = solo.replace("| ON |", "| OFF (worker only) |").replace("| REVIEWER |", "| WORKER |")
+    probs, _ = st.check(solo_ok, CLEAN_CHAT.splitlines(), T("2026-01-05 23:52"))
+    case("status/check: a correct worker-only board passes", not probs, probs)
+    probs, _ = st.check(BOARD.replace("COLLAB (message shown 2026-01-05 09:00)", "collab"), CLEAN_CHAT.splitlines(), T("2026-01-05 23:52"))
+    case("status/check: a work mode without its time is reported", len(probs) == 1 and "Work mode is" in probs[0], probs)
+    kick = os.path.join(os.path.dirname(os.path.abspath(st.__file__)), "..", "KICKOFF.md")
+    if os.path.exists(kick):
+        text = open(kick, encoding="utf-8").read()
+        step6 = text[text.find("## Step 6"):]
+        norm = lambda s: " ".join(s.replace("**", "").split())
+        in_kickoff = [norm(l[1:]) for l in step6.splitlines() if l.startswith(">") and l[1:].strip()]
+        in_script = [norm(l) for l in st.MODE_MESSAGE.split("\n")[1:]]
+        case("status/check: the message the check repeats is word for word the one in KICKOFF.md Step 6",
+             in_kickoff == in_script, (in_kickoff, in_script))
+
     def verdict(board, me, now, **kw):
         code, v, _ = st.tick(board, me, T(now), **kw)
         return code, v
+
+    code, v = verdict(unchosen, "claude", "2026-01-06 00:05")
+    case("status/tick: an approved brief with no work mode chosen says don't take a turn", "WORK MODE NOT CHOSEN" in v, v)
 
     code, v = verdict(BOARD, "codex", "2026-01-06 00:05")
     case("status/tick: my turn, ready (across midnight)", code == 0 and "MY TURN, READY" in v, v)

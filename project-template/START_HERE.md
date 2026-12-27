@@ -117,9 +117,14 @@ You don't need exact wording: say things in your own words. If you forget, type 
       <td>It checks the agreed task with fresh eyes and asks you about anything unclear</td>
     </tr>
     <tr>
-      <td><b>Approved</b> (or <b>approved, start auto-relay</b>)</td>
+      <td><b>Approved</b></td>
       <td>Either app</td>
-      <td>Your go-ahead. The agents may not start without it.</td>
+      <td>Your go-ahead. The agents may not start without it. The app always replies with a short message: collab mode (both apps, auto-relay) is the default; type <b>start auto-relay</b> in the other app to switch on its side, or <b>worker only</b> to opt out.</td>
+    </tr>
+    <tr>
+      <td><b>Worker only</b></td>
+      <td>Either app</td>
+      <td>Your opt-out from collab mode: the Worker does the whole job alone, without the Reviewer's check. Type <b>start auto-relay</b> later to switch back.</td>
     </tr>
     <tr>
       <td><b>Start auto-relay</b> / <b>Resume</b></td>
@@ -159,7 +164,7 @@ You don't need exact wording: say things in your own words. If you forget, type 
    - **Claude:** in VS Code (File → Open Folder, then a new Claude chat), **or** in the Claude desktop app's **Code** tab with this folder selected. Use only one of the two per project.
    - **ChatGPT/Codex app:** a new chat, with this folder picked as the project.
 3. Kick off in the Worker's app, then let the other app check the brief. The agents tell you exactly what to paste where.
-4. Give your approval, then type **start auto-relay** in both apps. You can leave; keep the laptop awake and both apps open.
+4. Give your approval. The app replies with the work-mode message: collab mode is the default and its side is already on. Type **start auto-relay** in the other app, and you can leave (keep the laptop awake and both apps open). If you don't want the Reviewer, type **worker only** instead.
 5. Come back when you like. The alarms switch off on their own when the work is ready, when something needs you, or after the maximum run time (6 hours by default). Open `deliverables/HUMAN_REVIEW.md`.
 6. Give your decisions in either app, in your own words. When you've agreed the changes, type **resume** in both apps.
 

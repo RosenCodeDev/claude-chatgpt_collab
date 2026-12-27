@@ -50,4 +50,4 @@ Use the first of these that exists and contains `_collab/STATUS.md`:
 Then check that `AGENTS.md`, `CLAUDE.md`, `START_HERE.md`, `inputs/`, `deliverables/` and `_collab/STATUS.md` exist.
 
 ## 4. Run the kickoff
-Tell the user in one line: "The folder is set up. Now let's agree the task. I'll ask a few questions." Then follow `_collab/KICKOFF.md` from Step 1. It ends with the user approving the brief and the instructions for starting auto-relay in both apps.
+Tell the user in one line: "The folder is set up. Now let's agree the task. I'll ask a few questions." Then follow `_collab/KICKOFF.md` from Step 1. It ends with the user approving the brief and the **work-mode message** (Step 6): collab mode with auto-relay is the default, and the message gives the keywords for the other app and for opting out. Always show it, whatever form the approval takes.

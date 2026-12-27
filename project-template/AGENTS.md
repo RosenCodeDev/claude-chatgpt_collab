@@ -31,6 +31,7 @@ Every turn may run in a fresh session, possibly in a different tool. **Everythin
 1. Read `_collab/STATUS.md`. Find your role: compare your tool (Claude Code or Codex) with **Roles**.
 2. **If "Whose turn" isn't your role, stop** and tell the human whose turn it is. Do this unless the human explicitly told you to go ahead anyway.
 3. If **Brief approved by human** is "no", the project is still in kickoff. Follow `_collab/KICKOFF.md`.
+   - **If it's "yes" but Work mode is `not chosen yet`,** the human hasn't been shown the work-mode message. Don't start the turn. Do `_collab/KICKOFF.md` Step 6 now: the message is your whole reply. Then stop.
 4. Otherwise, read `_collab/PROTOCOL.md` in full, then your role file: `_collab/ROLE_WORKER.md` or `_collab/ROLE_REVIEWER.md`. Then read `_collab/BRIEF.md`. In a chat that has already read them, and hasn't been summarised since, re-read them only if the human changed them or you're unsure (protocol, top). If in doubt, read them.
 5. Do your turn exactly as your role file says. End it by appending a handoff block to `REVIEW_CHAT.md` and overwriting `STATUS.md`.
 
@@ -39,7 +40,9 @@ Every turn may run in a fresh session, possibly in a different tool. **Everythin
 | The human says something like… | What you do |
 |---|---|
 | "Take your turn" | The steps above |
+| "Approved" / "go" / "start now" / any approval of the brief (typed or clicked) | `_collab/KICKOFF.md` Step 6. Always show its work-mode message. |
 | "Start auto-relay" / "Resume" | `_collab/AUTO_RELAY.md` → Starting |
+| "Worker only" / "no collab" / "no reviewer" | `_collab/AUTO_RELAY.md` → Worker only |
 | "Pause" / "stop the relay" | `_collab/AUTO_RELAY.md` → Pausing |
 | "Status" / "where are we?" | Read `STATUS.md`, the last handoff in `REVIEW_CHAT.md`, and the last few lines of `RELAY_NOTES.md`. Explain in plain words: whose turn it is, the stage, what's done, open issues, whether the relay is on, and anything waiting for the human. **Change nothing.** |
 | "Help" / "what can I say?" | List these commands in plain words |

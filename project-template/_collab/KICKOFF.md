@@ -31,11 +31,12 @@ Cover all of these. Skip anything the human has already told you.
 - Fill in `_collab/BRIEF.md` (keep its headings).
 - Show the human a **short plain-language summary**, not the whole file, and ask: "Is this right?"
 - Repeat until they're happy.
+- When you ask for approval, ask only about the brief. If your app offers answer buttons, label them like "Approve the brief" or "Change something". **Never offer a combined choice such as "Approved, start now".** How the work runs is settled in Step 6, which always shows the work-mode message.
 
 ## Step 3: Set up the project files
 
 - `_collab/STATUS.md`:
-  - Roles as agreed; **Brief approved by human** = `no`; **Auto-relay** = `OFF`; Round `0 (kickoff)`; Stage = `Kickoff: brief check by the other app`; **Turn state** = READY; **Last updated**.
+  - Roles as agreed; **Brief approved by human** = `no`; **Work mode** = `not chosen yet`; **Auto-relay** = `OFF`; Round `0 (kickoff)`; Stage = `Kickoff: brief check by the other app`; **Turn state** = READY; **Last updated**.
   - **Whose turn** = the role of the **other** app. The app that didn't write the brief checks it with fresh eyes.
   - Then run `python -B _collab/tools/status_tool.py check` and fix anything it reports.
 - `_collab/REVIEW_CHAT.md`: add `## Round 0: Kickoff, YYYY-MM-DD` with a three-line summary of the brief, then a handoff block.
@@ -65,17 +66,40 @@ Tell the human exactly what to do, in plain words:
 - **Ask the human directly** about anything unclear. With their OK, append the answers to BRIEF.md under **Clarifications agreed at kickoff**.
 - Post a short note under Round 0 in the chat: "Brief checked; <n> clarifications added."
 
-## Step 6: The human's approval (in whichever app the human is in)
+## Step 6: The human's approval, and the work-mode message (in whichever app the human is in)
 
-When the human says something like "approved", "looks good, go" or "approved, start auto-relay":
+**This step is never skipped, shortened or merged into the work.** It applies to **any** approval, however it comes:
+- typed ("approved", "looks good", "go", "start now");
+- clicked on an answer button;
+- implied ("fine, carry on").
+
+**The default is collab mode:** both apps take turns automatically (auto-relay). The human can opt out only by saying so explicitly.
 
 1. In STATUS, set:
    - **Brief approved by human** = `yes, YYYY-MM-DD HH:MM`;
+   - **Work mode** = `COLLAB (message shown YYYY-MM-DD HH:MM)`;
    - **Whose turn** = WORKER and **Turn state** = READY;
    - Round `0 (kickoff)`;
    - Stage = `Checkpoint 1: W1 Plan`;
    - **Last updated**.
-2. Record a Human entry `H0.1 Brief approved` in REVIEW_CHAT.md, with `**Status:** NOTED`.
-3. If they also said "start auto-relay", follow `AUTO_RELAY.md` → Starting. Otherwise tell them:
+   - Then follow `AUTO_RELAY.md` → Starting, steps 2–3 (Auto-relay ON and your own alarm), but **not** its steps 4–5. The message below replaces them.
+2. Record a Human entry `H0.1 Brief approved` in REVIEW_CHAT.md, with `**Status:** NOTED`, and the line `Work mode: COLLAB (default); work-mode message shown.`
+3. Run `python -B _collab/tools/status_tool.py check`. It must say STATUS OK.
+4. **Your whole reply to the human is the message below.** Fill in the `<…>` parts and keep every other word.
+   - **Write it as plain text in the chat.** Never put it only in a button, a question box, a summary card or a task list. If your app also shows answer buttons, they come after it. An "approve" button never stands in for this message.
+   - **End your reply there. Don't start the work in the same reply.** Your alarm starts the first turn at its next tick.
+   - If you couldn't create your alarm (for example, no scheduling tool), replace the first bullet with the `/loop` line from `AUTO_RELAY.md`.
 
-> The brief is approved. To let the agents work on their own, type **start auto-relay** here and then in **<the other app>**. Or, to run turn by turn, type **take your turn** in **<the Worker's app>**.
+> **The brief is approved. The agents will now work as a team: collab mode, with auto-relay (the default).**
+>
+> - **My side is on.** I'm **<this app>**, the **<Worker / Reviewer>**, and my alarm is on: it checks every <check interval> minutes and takes my turns by itself.
+> - **One step for you:** open this folder in **<the other app>** and type **start auto-relay**. Approve its alarm if it asks. Until you do, the work stops when it reaches the <Reviewer / Worker>.
+> - **Then you can leave.** Keep the laptop awake and both apps open. The two apps take turns on their own and come back to you when the work is ready for your review, when they need a decision, or after <max run time> at most.
+>
+> **Don't want collab mode?** Type **worker only**. **<the Worker's app>** then does the whole job alone, without the Reviewer's independent check, and you don't need **<the other app>** for this project.
+>
+> At any time you can also type **status**, **pause** or **resume**.
+
+**If the human then says "worker only"** (or "no collab", "no reviewer", "no relay"): follow `AUTO_RELAY.md` → "Worker only".
+
+**The check catches a skipped message:** `status_tool.py check` fails while the brief is approved and **Work mode** is still `not chosen yet`. `AGENTS.md` → "Taking a turn" stops any turn in that state, and `status_tool.py tick` does the same for an alarm.

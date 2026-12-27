@@ -8,7 +8,9 @@ It never writes anything: you still make every change yourself. Standard library
         Run it after you overwrite STATUS.md. Problems (exit code 1): a missing field, a value that is not
         allowed, a time that cannot be read, more than 40 lines, or open-item counts that differ from what
         open_items.py finds in REVIEW_CHAT.md. Once the Worker has handed over its first checkpoint, a missing
-        or empty method sheet (_collab/worker/method.md, PROTOCOL §10) is a problem too. Notes are not errors.
+        or empty method sheet (_collab/worker/method.md, PROTOCOL §10) is a problem too. So is an approved brief
+        whose Work mode is still 'not chosen yet': the human was never shown the work-mode message (KICKOFF.md
+        Step 6), and the problem line repeats that message. Notes are not errors.
 
   python -B _collab/tools/status_tool.py tick --me claude        (or: --me codex)
         Run it at every auto-relay tick. It prints one VERDICT line (what applies now and what to do) and one
@@ -28,13 +30,29 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import open_items  # noqa: E402  (same folder)
 
-FIELDS = ["Whose turn", "Turn state", "Roles", "Brief approved by human", "Auto-relay", "Relay started",
+FIELDS = ["Whose turn", "Turn state", "Roles", "Brief approved by human", "Work mode", "Auto-relay", "Relay started",
           "Max run time", "Round", "Stage", "What to do next", "Open items", "Last updated", "Message for the human"]
 ROW = re.compile(r"^\|\s*\*\*(.+?)\*\*\s*\|\s*(.*?)\s*\|\s*$")
 STAMP = re.compile(r"(\d{4}-\d{2}-\d{2})[ T](\d{1,2}:\d{2})")
 IN_PROGRESS = re.compile(r"^IN PROGRESS:\s*(Worker|Reviewer)\s*\((.+?)\)\s*since\s*(.+)$", re.I)
 ROLES = re.compile(r"Worker\s*=\s*(.+?)\s*[·,;|/]\s*Reviewer\s*=\s*(.+?)\s*$", re.I)
 EMPTY = ("", "-", "—", "–", "n/a")
+MODE = re.compile(r"^(COLLAB|WORKER ONLY)\b.*\d{4}-\d{2}-\d{2}[ T]\d{1,2}:\d{2}")
+# Repeated here so that an agent that skipped KICKOFF.md Step 6 is shown the message by the check itself.
+MODE_MESSAGE = (
+    "The human has not been shown the work-mode message (KICKOFF.md Step 6). Do that step now: set Work mode to "
+    "'COLLAB (message shown <time>)', start auto-relay on your side, and make this message your WHOLE reply, as "
+    "plain text in the chat, never only in a button or a box. Then end your reply; don't start work in it:\n"
+    "      The brief is approved. The agents will now work as a team: collab mode, with auto-relay (the default).\n"
+    "      - My side is on. I'm <this app>, the <Worker / Reviewer>, and my alarm is on: it checks every <check interval> "
+    "minutes and takes my turns by itself.\n"
+    "      - One step for you: open this folder in <the other app> and type start auto-relay. Approve its alarm if it "
+    "asks. Until you do, the work stops when it reaches the <Reviewer / Worker>.\n"
+    "      - Then you can leave. Keep the laptop awake and both apps open. The two apps take turns on their own and "
+    "come back to you when the work is ready for your review, when they need a decision, or after <max run time> at most.\n"
+    "      Don't want collab mode? Type worker only. <the Worker's app> then does the whole job alone, without the "
+    "Reviewer's independent check, and you don't need <the other app> for this project.\n"
+    "      At any time you can also type status, pause or resume.")
 
 
 def parse_board(text):
@@ -121,7 +139,21 @@ def check(text, chat_lines=None, now=None, method_ok=None):
     approved = board.get("Brief approved by human", "").lower()
     if "Brief approved by human" in board and not (approved == "no" or approved.startswith("yes")):
         problems.append("Brief approved by human is '%s'; it must be 'no' or 'yes, <YYYY-MM-DD HH:MM>'" % board["Brief approved by human"])
+    mode = board.get("Work mode", "")
+    if "Work mode" in board:
+        if mode.lower().startswith("not chosen"):
+            if approved.startswith("yes"):
+                problems.append(MODE_MESSAGE)
+        elif not MODE.match(mode):
+            problems.append("Work mode is '%s'; it must be 'not chosen yet', 'COLLAB (message shown <YYYY-MM-DD HH:MM>)' "
+                            "or 'WORKER ONLY (human's choice, <YYYY-MM-DD HH:MM>)'" % mode)
     relay = board.get("Auto-relay", "")
+    if mode.startswith("WORKER ONLY") and relay.startswith("ON"):
+        problems.append("Work mode is WORKER ONLY but Auto-relay is ON; set Auto-relay to 'OFF (worker only)' "
+                        "(AUTO_RELAY.md -> Worker only), or, if the human asked for collab mode again, set Work mode to COLLAB")
+    if mode.startswith("WORKER ONLY") and whose == "REVIEWER":
+        problems.append("Work mode is WORKER ONLY, so there is no Reviewer: Whose turn must not be REVIEWER "
+                        "(ROLE_WORKER.md -> Worker-only mode)")
     if "Auto-relay" in board and not re.match(r"^(ON|OFF|PAUSED)\b", relay):
         problems.append("Auto-relay is '%s'; it must start with ON, OFF or PAUSED" % relay)
     if relay.startswith("ON") and whose.startswith("HUMAN"):
@@ -184,6 +216,10 @@ def tick(text, me, now=None, stale_ready=30, stale_progress=90):
         "%s ago" % span(idle) if idle is not None else "unknown",
         span(ran) if ran is not None else "unknown", span(limit) if limit else "no limit")
 
+    if (board.get("Brief approved by human", "").lower().startswith("yes")
+            and board.get("Work mode", "").lower().startswith("not chosen")):
+        return 0, ("VERDICT: WORK MODE NOT CHOSEN (the brief is approved, but the human was never shown the work-mode "
+                   "message) -> do NOT take a turn. Reply with the message in KICKOFF.md Step 6, follow that step, stop."), facts
     if not relay.startswith("ON"):
         return 0, "VERDICT: RELAY IS OFF (Auto-relay = %s) -> remove your alarm, reply in one line, stop." % relay, facts
     if whose.startswith("HUMAN"):

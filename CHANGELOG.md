@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.10.0 (2026-12-27)
+Collab mode is the default, and the message that says so can't be skipped. In a project kicked off in the Claude desktop app, the approval came as "Approved, start now". The Worker never showed the auto-relay keywords and worked alone. Nothing is installed; the tool change uses the standard library only.
+- **The work-mode message (KICKOFF.md Step 6)** is shown after any approval, typed or clicked. It says that collab mode with auto-relay is on and that the app's own alarm is already on. It gives the keyword for the other app (**start auto-relay**) and the opt-out (**worker only**). It's the agent's whole reply, as plain text in the chat, never only a button or a box. The work starts at the alarm's next tick, not in the same reply. Approval questions no longer offer a combined "approve and start" choice (Step 2).
+- **New STATUS field, Work mode:** `not chosen yet` · `COLLAB (message shown <time>)` · `WORKER ONLY (human's choice, <time>)`.
+- **The message is checked by script:**
+  - `status_tool.py check` fails while the brief is approved and Work mode is `not chosen yet`, and its problem line repeats the full message;
+  - `tick` answers WORK MODE NOT CHOSEN and no turn is taken;
+  - AGENTS.md → "Taking a turn" stops a turn in that state;
+  - a self-test case checks that the script's copy of the message matches KICKOFF.md word for word.
+- **Worker-only mode** (AUTO_RELAY.md → "Worker only", ROLE_WORKER.md → "Worker-only mode"): the human's explicit opt-out. The Worker does every checkpoint alone, still with its own QC and blind checks. It hands straight to the human, and HUMAN_REVIEW.md says that no Reviewer checked the work. The check rejects worker only with the relay ON, or with a Reviewer's turn. "Start auto-relay" switches back to collab mode.
+- **Always-loaded rule:** the global commands (installed into both apps) say that any approval of a collab brief is answered with the work-mode message.
+- **Self-test:** now 152 cases (was 145).
+
 ## 1.9.0 (2026-12-27)
 New projects no longer depend on the master copy. The master folder had gone missing, and setting up a new project broke, because the skill copied the template from the master folder's path. Nothing is installed or downloaded; the installer change uses the standard library only.
 - **Template bundled with the skill:** the installer copies `project-template/` byte for byte into `~/.claude/skills/new-collab-project/project-template/` and `~/.codex/skills/new-collab-project/project-template/`. "Set up this folder as a collab project" copies from there, so it works even if the master copy and every old project are deleted. Re-running the installer keeps the bundled copy identical to the master's: changed files are copied again, and files the master no longer has are removed (only inside that bundled folder). `--check` and `--dry-run` report the bundled folder in one line per app. `--uninstall` removes it.
